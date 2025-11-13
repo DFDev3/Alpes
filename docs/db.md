@@ -1,6 +1,6 @@
 as
 erDiagram
-    %% --- Entidades de Usuarios (Los 3 Niveles) ---
+    %% --- 1. USUARIOS Y PERMISOS ---
     Turistas {
         UUID turista_id PK
         VARCHAR nombre
@@ -20,41 +20,71 @@ erDiagram
         TIMESTAMP fecha_creacion
     }
 
-    %% --- Entidades de Contenido Principal ---
+    Admin_Rutas_Permisos {
+        UUID permiso_id PK
+        UUID admin_id FK
+        UUID ruta_id FK
+        TIMESTAMP fecha_asignacion
+    }
+
+    %% --- 2. CONTENIDO OFICIAL (RUTAS Y SERVICIOS) ---
     Rutas {
         UUID ruta_id PK
-        VARCHAR nombre
-        TEXT descripcion
+        JSON nombre_i18n "{es, en, fr}"
+        JSON descripcion_i18n "{es, en, fr}"
         FLOAT distancia_km
         FLOAT duracion_horas
         ENUM dificultad "('FACIL', 'MODERADA', 'DIFICIL')"
-        JSON perfil_elevacion_json
-        GEOMETRY geofence_polygon
+        GEOMETRY geofence_polygon "Para detectar si esta en ruta"
+        TIMESTAMP fecha_creacion
+        TIMESTAMP fecha_actualizacion
+    }
+
+    Imagenes_Ruta {
+        UUID imagen_id PK
+        UUID ruta_id FK
+        VARCHAR imagen_url
+        INTEGER orden "Para controlar que foto sale primero"
     }
 
     Servicios {
         UUID servicio_id PK
         UUID ruta_id FK
-        VARCHAR nombre
-        ENUM tipo_servicio "('EMERGENCIA', 'POLICIA', 'HOSPITAL', ...)"
-        VARCHAR telefono
+        JSON nombre_i18n "{es, en, fr}"
+        ENUM tipo_servicio "('POLICIA', 'HOSPITAL', 'BOMBEROS', 'RESTAURANTE', 'HOTEL')"
+        VARCHAR telefono "Usado para Botón de Pánico"
         VARCHAR enlace_web
         DECIMAL latitud
         DECIMAL longitud
     }
 
-    %% --- Entidades de Reportes de Usuarios ---
+    Datos_Conectividad_Oficial {
+        UUID dato_id PK
+        UUID ruta_id FK
+        DECIMAL latitud
+        DECIMAL longitud
+        ENUM operador "('CLARO', 'MOVISTAR', 'TIGO', 'WOM')"
+        INTEGER nivel_senal "1-5 o dBm"
+        ENUM tecnologia "('3G', '4G', '5G')"
+    }
+
+    %% --- 3. REPORTES DE USUARIOS (OFFLINE FIRST) ---
     Alertas {
         UUID alerta_id PK
         UUID turista_id FK
         UUID ruta_id FK
-        UUID admin_id_gestion FK
-        ENUM tipo_alerta "('QUEJA', 'OBSTACULO', 'INCIDENTE', ...)"
+        ENUM tipo_alerta "('QUEJA', 'OBSTACULO', 'INCIDENTE', 'NOTICIA', 'FELICITACION')"
         TEXT descripcion_texto
         DECIMAL latitud
         DECIMAL longitud
         ENUM estado_alerta "('NUEVA', 'EN_PROCESO', 'RESUELTA')"
         TIMESTAMP fecha_creacion
+    }
+
+    Imagenes_Alerta {
+        UUID imagen_id PK
+        UUID alerta_id FK
+        VARCHAR imagen_url
     }
 
     Experiencias {
@@ -74,25 +104,24 @@ erDiagram
         VARCHAR imagen_url
     }
 
-    %% --- Entidad de Conectividad ---
-    Registros_Conectividad {
-        UUID registro_id PK
-        UUID turista_id FK
-        DECIMAL latitud
-        DECIMAL longitud
-        INTEGER fuerza_senal
-        TIMESTAMP fecha_registro
-    }
+    %% --- RELACIONES ---
+    %% Gestión de permisos
+    Administradores ||--o{ Admin_Rutas_Permisos : "tiene"
+    Rutas ||--o{ Admin_Rutas_Permisos : "es_gestionada_por"
 
-    %% --- Definición de Relaciones ---
-    Turistas ||--o{ Alertas : "crea"
-    Turistas ||--o{ Experiencias : "crea"
-    Turistas }o--o{ Registros_Conectividad : "registra"
+    %% Contenido de Rutas
+    Rutas ||--o{ Servicios : "tiene_puntos_de_interes"
+    Rutas ||--o{ Imagenes_Ruta : "tiene_galeria"
+    Rutas ||--o{ Datos_Conectividad_Oficial : "tiene_mapa_calor"
+
+    %% Interacción de Usuarios
+    Turistas ||--o{ Alertas : "reporta"
+    Turistas ||--o{ Experiencias : "comparte"
     
-    Rutas ||--o{ Alertas : "contiene"
-    Rutas ||--o{ Experiencias : "contiene"
-    Rutas }o--|| Servicios : "tiene"
-
-    Experiencias ||--o{ Imagenes_Experiencia : "tiene"
-
-    Administradores }o--o{ Alertas : "gestiona" 
+    %% Relación de reportes con rutas
+    Rutas ||--o{ Alertas : "registra_incidentes_en"
+    Rutas ||--o{ Experiencias : "registra_vivencias_en"
+    
+    %% Imágenes de reportes
+    Alertas ||--o{ Imagenes_Alerta : "contiene"
+    Experiencias ||--o{ Imagenes_Experiencia : "contiene"
