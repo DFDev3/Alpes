@@ -5,16 +5,22 @@ from .models import User
 class UserSerializer(serializers.ModelSerializer):
     """Serializer for User model"""
 
+    nombre = serializers.CharField(source="get_full_name", read_only=True)
+    role = serializers.CharField(read_only=True)
+
     class Meta:
         model = User
         fields = (
             "id",
             "email",
+            "nombre",
             "first_name",
             "last_name",
             "phone",
             "avatar",
+            "role",
             "is_active",
+            "consentimiento_informado",
             "created_at",
             "updated_at",
         )
@@ -30,6 +36,8 @@ class UserCreateSerializer(serializers.ModelSerializer):
     password_confirm = serializers.CharField(
         write_only=True, required=True, style={"input_type": "password"}
     )
+    nombre = serializers.CharField(write_only=True, required=False)
+    consentimiento_informado = serializers.BooleanField(required=True)
 
     class Meta:
         model = User
@@ -37,9 +45,11 @@ class UserCreateSerializer(serializers.ModelSerializer):
             "email",
             "password",
             "password_confirm",
+            "nombre",
             "first_name",
             "last_name",
             "phone",
+            "consentimiento_informado",
         )
 
     def validate(self, attrs):
@@ -47,10 +57,17 @@ class UserCreateSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"password": "Password fields didn't match."}
             )
+        # Parse nombre into first_name and last_name if provided
+        if "nombre" in attrs and attrs["nombre"]:
+            nombre_parts = attrs["nombre"].strip().split(" ", 1)
+            attrs["first_name"] = nombre_parts[0]
+            if len(nombre_parts) > 1:
+                attrs["last_name"] = nombre_parts[1]
         return attrs
 
     def create(self, validated_data):
         validated_data.pop("password_confirm")
+        validated_data.pop("nombre", None)  # Remove nombre if present
         user = User.objects.create_user(**validated_data)
         return user
 

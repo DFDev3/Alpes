@@ -4,13 +4,54 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
 from apps.users.serializers import UserSerializer, UserCreateSerializer
+
+
+class CustomTokenRefreshSerializer(TokenRefreshSerializer):
+    """Custom serializer to match API contract format"""
+
+    def validate(self, attrs):
+        # Handle both 'refresh_token' and 'refresh' field names
+        if "refresh_token" in attrs:
+            attrs["refresh"] = attrs.pop("refresh_token")
+        data = super().validate(attrs)
+        # Rename to match contract
+        data["token"] = data["access"]
+        data["refresh_token"] = data["refresh"]
+        del data["access"]
+        del data["refresh"]
+        return data
+
+
+class CustomTokenRefreshView(TokenRefreshView):
+    """Custom refresh view to match API contract"""
+
+    serializer_class = CustomTokenRefreshSerializer
+
+
+class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
+    """Custom serializer to add user data to token response"""
+
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        user = self.user
+        data["user_id"] = str(user.id)
+        data["nombre"] = user.get_full_name()
+        data["email"] = user.email
+        data["role"] = user.role
+        data["token"] = data["access"]
+        data["refresh_token"] = data["refresh"]
+        # Remove access/refresh keys to match contract
+        del data["access"]
+        del data["refresh"]
+        return data
 
 
 class CustomTokenObtainPairView(TokenObtainPairView):
     """Custom JWT token obtain view"""
 
-    pass
+    serializer_class = CustomTokenObtainPairSerializer
 
 
 @api_view(["POST"])
@@ -26,11 +67,10 @@ def register(request):
 
         return Response(
             {
-                "user": UserSerializer(user).data,
-                "tokens": {
-                    "refresh": str(refresh),
-                    "access": str(refresh.access_token),
-                },
+                "turista_id": str(user.id),
+                "nombre": user.get_full_name(),
+                "email": user.email,
+                "token": str(refresh.access_token),
             },
             status=status.HTTP_201_CREATED,
         )

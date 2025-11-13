@@ -21,6 +21,7 @@ class UserManager(BaseUserManager):
         extra_fields.setdefault("is_staff", True)
         extra_fields.setdefault("is_superuser", True)
         extra_fields.setdefault("is_active", True)
+        extra_fields.setdefault("role", User.Role.SUPER_ADMIN)
 
         if extra_fields.get("is_staff") is not True:
             raise ValueError(_("Superuser must have is_staff=True."))
@@ -33,6 +34,11 @@ class UserManager(BaseUserManager):
 class User(AbstractUser):
     """Custom User model"""
 
+    class Role(models.TextChoices):
+        TURISTA = "TURISTA", _("Turista")
+        SUPER_ADMIN = "SUPER_ADMIN", _("Super Admin")
+        ADMIN_LOCAL = "ADMIN_LOCAL", _("Admin Local")
+
     username = None  # Remove username field
     email = models.EmailField(_("email address"), unique=True)
     phone = models.CharField(_("phone number"), max_length=20, blank=True, null=True)
@@ -41,6 +47,14 @@ class User(AbstractUser):
     first_name = models.CharField(_("first name"), max_length=150, blank=True)
     last_name = models.CharField(_("last name"), max_length=150, blank=True)
     avatar = models.ImageField(_("avatar"), upload_to="avatars/", blank=True, null=True)
+
+    # Role and consent
+    role = models.CharField(
+        _("role"), max_length=20, choices=Role.choices, default=Role.TURISTA
+    )
+    consentimiento_informado = models.BooleanField(
+        _("consentimiento informado"), default=False
+    )
 
     # Timestamps
     created_at = models.DateTimeField(_("created at"), auto_now_add=True)
@@ -68,3 +82,8 @@ class User(AbstractUser):
     def get_short_name(self):
         """Return the short name for the user."""
         return self.first_name or self.email
+
+    @property
+    def nombre(self):
+        """Return full name for API compatibility"""
+        return self.get_full_name()

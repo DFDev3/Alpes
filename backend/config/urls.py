@@ -18,6 +18,11 @@ urlpatterns = [
     # API v1
     path("api/v1/auth/", include("apps.authentication.urls")),
     path("api/v1/users/", include("apps.users.urls")),
+    path("api/v1/", include("apps.routes.urls")),
+    path("api/v1/", include("apps.services.urls")),
+    path("api/v1/", include("apps.alerts.urls")),
+    path("api/v1/", include("apps.experiences.urls")),
+    path("api/v1/admin/", include("apps.admin_management.urls")),
     # API Documentation
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path(
