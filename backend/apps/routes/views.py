@@ -24,6 +24,7 @@ class RutaViewSet(viewsets.ReadOnlyModelViewSet):
 
     queryset = Ruta.objects.all()
     permission_classes = [AllowAny]
+    pagination_class = None  # Return all routes, no pagination
 
     def get_serializer_class(self):
         if self.action == "list":
@@ -33,7 +34,7 @@ class RutaViewSet(viewsets.ReadOnlyModelViewSet):
     @extend_schema(
         tags=["Routes"],
         summary="List All Hiking Routes",
-        description="Retrieve a paginated list of all available hiking routes with basic information.",
+        description="Retrieve a complete list of all available hiking routes with basic information.",
         parameters=[
             {
                 "name": "lang",
@@ -64,7 +65,7 @@ class RutaViewSet(viewsets.ReadOnlyModelViewSet):
     def list(self, request, *args, **kwargs):
         """List all hiking routes.
         
-        Returns a paginated list of hiking routes with:
+        Returns a complete list of all hiking routes with:
         - Route ID and name
         - Difficulty level
         - Duration and distance
@@ -75,7 +76,6 @@ class RutaViewSet(viewsets.ReadOnlyModelViewSet):
         - `lang`: Response language (default: es)
         - `search`: Search by route name
         - `dificultad`: Filter by difficulty (facil, moderada, dificil)
-        - `page`: Page number for pagination
         """
         queryset = self.get_queryset()
         lang = request.query_params.get("lang", "es")
