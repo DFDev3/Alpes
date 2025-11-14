@@ -5,7 +5,7 @@ from django.urls import path
 from .views import crear_alerta, eliminar_alerta
 
 urlpatterns = [
-    path("alertas/", crear_alerta, name="crear_alerta"),
-    path("alertas/<uuid:id>/", eliminar_alerta, name="eliminar_alerta"),
+    path("alertas/", crear_alerta, name="alertas"),
+    path("alertas/<uuid:id>/", eliminar_alerta, name="alerta_detail"),
 ]
 
