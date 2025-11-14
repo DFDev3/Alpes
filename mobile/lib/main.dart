@@ -5,6 +5,12 @@ import 'pages/welcome_page.dart';
 import 'pages/data_consent_page.dart';
 import 'pages/register_page.dart';
 import 'pages/profile_page.dart';
+import 'pages/track_page.dart';
+import 'models/trail.dart';
+
+// ---------------------------------------------------
+// App
+// ---------------------------------------------------
 
 void main() {
   runApp(const MyApp());
@@ -19,15 +25,33 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Hiking App',
       theme: ThemeData(primarySwatch: Colors.green),
-
-      // Only use routes and initialRoute:
       initialRoute: '/welcome',
+
       routes: {
         '/welcome': (_) => const WelcomePage(),
         '/data': (_) => const DataConsentPage(),
         '/': (_) => const HomePage(),
         '/login': (_) => const LoginPage(),
         '/register': (_) => const RegisterPage(),
+
+        '/track': (context) {
+          final args = ModalRoute.of(context)!.settings.arguments as MapScreenArguments;
+
+          return TrackPage(
+            language: args.language,
+            trail: args.trail,
+            onBack: () => Navigator.pop(context),
+            onReportAlert: () {
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(const SnackBar(content: Text("Alert reported")));
+            },
+            onLeaveExperience: () {
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(const SnackBar(content: Text("Experience saved")));
+            },
+          );
+        },
+
         '/profile': (context) => ProfilePage(
           user: UserProfile(
             id: '1',

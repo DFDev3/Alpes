@@ -1,26 +1,7 @@
 import 'package:flutter/material.dart';
+import '../models/trail.dart';
 
-class Trail {
-  final String id;
-  final Map<String, String> name;
-  final Map<String, String> description;
-  final String difficulty;
-  final String imageUrl;
-  final double distance;
-  final double duration;
-  final double elevation;
 
-  Trail({
-    required this.id,
-    required this.name,
-    required this.description,
-    required this.difficulty,
-    required this.imageUrl,
-    required this.distance,
-    required this.duration,
-    required this.elevation,
-  });
-}
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -95,6 +76,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _selectTrail(Trail trail) {
+    Navigator.pushNamed(context, '/track', arguments: MapScreenArguments(
+      language: 'en',
+      trail: trail,
+    ));
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text('Selected: ${trail.name['en']}')));
   }
