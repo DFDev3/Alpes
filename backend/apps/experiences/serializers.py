@@ -55,6 +55,20 @@ class ExperienciaCreateSerializer(serializers.ModelSerializer):
         return super().create(validated_data)
 
 
+class ExperienciaUpdateSerializer(serializers.ModelSerializer):
+    """Serializer for updating experiences"""
+
+    class Meta:
+        model = Experiencia
+        fields = [
+            "texto_experiencia",
+            "calificacion",
+            "latitud",
+            "longitud",
+            "fecha_creacion_local",
+        ]
+
+
 class ExperienciaAdminSerializer(serializers.ModelSerializer):
     """Serializer for admin experience list"""
 

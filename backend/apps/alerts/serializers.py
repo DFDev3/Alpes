@@ -62,6 +62,20 @@ class AlertaCreateSerializer(serializers.ModelSerializer):
         return super().create(validated_data)
 
 
+class AlertaUpdateSerializer(serializers.ModelSerializer):
+    """Serializer for updating alerts"""
+
+    class Meta:
+        model = Alerta
+        fields = [
+            "tipo_alerta",
+            "descripcion_texto",
+            "latitud",
+            "longitud",
+            "fecha_creacion_local",
+        ]
+
+
 class AlertaAdminSerializer(serializers.ModelSerializer):
     """Serializer for admin alert list"""
 

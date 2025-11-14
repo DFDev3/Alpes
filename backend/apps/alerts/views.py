@@ -4,12 +4,16 @@ Views for Alerts app - User-reported alerts management
 import json
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from drf_spectacular.utils import extend_schema, OpenApiResponse
 from django.shortcuts import get_object_or_404
 from .models import Alerta, ImagenAlerta
-from .serializers import AlertaSerializer, AlertaCreateSerializer
+from .serializers import (
+    AlertaSerializer,
+    AlertaCreateSerializer,
+    AlertaUpdateSerializer,
+)
 from apps.users.models import User
 
 
@@ -28,37 +32,21 @@ from apps.users.models import User
         401: OpenApiResponse(description="User not authenticated"),
     },
 )
-@api_view(["POST"])
-@permission_classes([IsAuthenticated])
+@api_view(["GET", "POST"])
+@permission_classes([AllowAny])
 def crear_alerta(request):
-    """Create a new safety alert on a hiking route.
+    """GET/POST /api/v1/alertas - List alerts or create a new one"""
+    if request.method == "GET":
+        return listar_alertas(request)
     
-    Allows tourists to report safety concerns, hazards, or incidents on hiking routes.
+    # POST - Create a new safety alert on a hiking route
+    # Check authentication for POST
+    if not request.user.is_authenticated:
+        return Response(
+            {"error": "Authentication required"},
+            status=status.HTTP_401_UNAUTHORIZED,
+        )
     
-    **Request Format:**
-    - Use multipart/form-data for file uploads
-    - Send route details and alert information as JSON in `data` field
-    - Upload images using `imagenes` field (multiple files supported)
-    
-    **Request Body:**
-    - `data`: JSON object containing:
-      - `ruta_id`: UUID of the affected route
-      - `tipo`: Alert type (accidente, resbaladizo, congestionado, cerrado, otro)
-      - `descripcion`: Detailed alert description
-      - `latitud`: Latitude coordinate
-      - `longitud`: Longitude coordinate
-    - `imagenes`: Image files (optional, max 5 images)
-    
-    **Response:**
-    Returns the created alert with:
-    - Alert ID
-    - Route information
-    - Alert status (pendiente, verificada, resuelta)
-    - Created timestamp
-    - Associated images
-    
-    **Authentication:** Required (Bearer token, must be TURISTA role)
-    """
     # Handle multipart/form-data
     if "data" in request.data:
         try:
@@ -106,42 +94,95 @@ def crear_alerta(request):
 
 @extend_schema(
     tags=["Alerts"],
-    summary="Delete Alert",
-    description="Delete a safety alert. Only the alert creator or admins can delete alerts.",
+    summary="Get, Update, or Delete Alert",
+    description="Retrieve, update, or delete a specific alert.",
+    request=AlertaUpdateSerializer,
     responses={
+        200: OpenApiResponse(
+            description="Alert retrieved/updated successfully",
+            response=AlertaSerializer,
+        ),
         204: OpenApiResponse(description="Alert deleted successfully"),
-        403: OpenApiResponse(description="Permission denied"),
         404: OpenApiResponse(description="Alert not found"),
+        403: OpenApiResponse(description="Permission denied"),
         401: OpenApiResponse(description="User not authenticated"),
     },
 )
-@api_view(["DELETE"])
-@permission_classes([IsAuthenticated])
+@api_view(["GET", "PUT", "PATCH", "DELETE"])
+@permission_classes([AllowAny])
 def eliminar_alerta(request, id):
-    """Delete a safety alert.
-    
-    Allows the alert creator or administrators to remove an alert from the system.
-    
-    **Permissions:**
-    - Alert creator can delete their own alerts
-    - SUPER_ADMIN and ADMIN_LOCAL can delete any alert
-    
-    **URL Parameters:**
-    - `id`: Alert UUID to delete
-    
-    **Authentication:** Required (Bearer token)
-    """
+    """GET/PUT/PATCH/DELETE /api/v1/alertas/:id - Get, update, or delete alert"""
     alerta = get_object_or_404(Alerta, id=id)
-
-    # Check permissions: owner or admin
-    is_owner = alerta.turista == request.user
-    is_admin = request.user.role in [User.Role.SUPER_ADMIN, User.Role.ADMIN_LOCAL]
-
-    if not (is_owner or is_admin):
-        return Response(
-            {"error": "Permission denied"}, status=status.HTTP_403_FORBIDDEN
+    
+    if request.method == "GET":
+        serializer = AlertaSerializer(alerta)
+        return Response(serializer.data)
+    
+    elif request.method in ["PUT", "PATCH"]:
+        # Check authentication
+        if not request.user.is_authenticated:
+            return Response(
+                {"error": "Authentication required"},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+        # Check permissions: only owner can update
+        if alerta.turista != request.user:
+            return Response(
+                {"error": "Permission denied. You can only update your own alerts."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        
+        partial = request.method == "PATCH"
+        serializer = AlertaUpdateSerializer(
+            alerta, data=request.data, partial=partial
         )
+        if serializer.is_valid():
+            serializer.save()
+            response_serializer = AlertaSerializer(alerta)
+            return Response(response_serializer.data)
+        
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    
+    elif request.method == "DELETE":
+        # Check permissions: owner or admin
+        is_owner = alerta.turista == request.user
+        is_admin = request.user.is_authenticated and request.user.role in [
+            User.Role.SUPER_ADMIN,
+            User.Role.ADMIN_LOCAL,
+        ]
 
-    alerta.delete()
-    return Response(status=status.HTTP_204_NO_CONTENT)
+        if not (is_owner or is_admin):
+            return Response(
+                {"error": "Permission denied"}, status=status.HTTP_403_FORBIDDEN
+            )
+
+        alerta.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def listar_alertas(request):
+    """GET /api/v1/alertas - List all alerts
+    
+    Returns a list of alerts with optional filtering by route and status.
+    
+    **Query Parameters:**
+    - `ruta_id`: Filter alerts by route UUID (optional)
+    - `estado_alerta`: Filter alerts by status (NUEVA, EN_PROCESO, RESUELTA) (optional)
+    
+    **Authentication:** Not required (public endpoint)
+    """
+    queryset = Alerta.objects.all()
+    
+    ruta_id = request.query_params.get("ruta_id")
+    if ruta_id:
+        queryset = queryset.filter(ruta_id=ruta_id)
+    
+    estado_alerta = request.query_params.get("estado_alerta")
+    if estado_alerta:
+        queryset = queryset.filter(estado_alerta=estado_alerta)
+    
+    serializer = AlertaSerializer(queryset, many=True)
+    return Response(serializer.data)
+
+
 
