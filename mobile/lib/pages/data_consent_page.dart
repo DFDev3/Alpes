@@ -18,7 +18,8 @@ class _DataConsentPageState extends State<DataConsentPage> {
       return;
     }
     // Here you would store consent (e.g. SharedPreferences)
-    Navigator.pushNamed(context, '/');
+    Navigator.pushNamed(context, '/login');
+    // Navigator.pop(context);
   }
 
   @override
@@ -55,6 +56,7 @@ class _DataConsentPageState extends State<DataConsentPage> {
                     ),
                     const SizedBox(height: 16),
                     Text(
+                      
                       'Data Consent',
                       style: theme.textTheme.titleLarge!
                           .copyWith(color: Colors.green.shade900),
