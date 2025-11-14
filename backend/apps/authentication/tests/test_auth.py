@@ -124,7 +124,7 @@ class TestRefresh:
         from rest_framework_simplejwt.tokens import RefreshToken
 
         refresh = RefreshToken.for_user(turista_user)
-        data = {"refresh_token": str(refresh)}
+        data = {"refresh": str(refresh)}
         response = api_client.post("/api/v1/auth/refresh/", data, format="json")
         assert response.status_code == status.HTTP_200_OK
         assert "token" in response.data
@@ -132,7 +132,7 @@ class TestRefresh:
 
     def test_refresh_invalid_token(self, api_client):
         """Test refresh with invalid token"""
-        data = {"refresh_token": "invalid_token"}
+        data = {"refresh": "invalid_token"}
         response = api_client.post("/api/v1/auth/refresh/", data, format="json")
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
@@ -141,12 +141,12 @@ class TestRefresh:
 class TestLogout:
     """Tests for POST /api/v1/auth/logout"""
 
-    def test_logout_success(self, api_client, turista_user):
+    def test_logout_success(self, authenticated_turista_client, turista_user):
         """Test successful logout"""
         from rest_framework_simplejwt.tokens import RefreshToken
 
         refresh = RefreshToken.for_user(turista_user)
         data = {"refresh": str(refresh)}
-        response = api_client.post("/api/v1/auth/logout/", data, format="json")
+        response = authenticated_turista_client.post("/api/v1/auth/logout/", data, format="json")
         assert response.status_code == status.HTTP_200_OK
 

@@ -1,10 +1,11 @@
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
+from drf_spectacular.utils import extend_schema, OpenApiResponse
 from apps.users.serializers import UserSerializer, UserCreateSerializer
 
 
@@ -24,8 +25,30 @@ class CustomTokenRefreshSerializer(TokenRefreshSerializer):
         return data
 
 
+@extend_schema(
+    tags=["Authentication"],
+    summary="Refresh JWT Token",
+    description="Refresh an expired JWT access token using a valid refresh token.",
+    request=CustomTokenRefreshSerializer,
+    responses={
+        200: OpenApiResponse(
+            description="Token refreshed successfully",
+            examples={
+                "application/json": {
+                    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                    "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                }
+            },
+        ),
+        401: OpenApiResponse(description="Invalid or expired refresh token"),
+    },
+)
 class CustomTokenRefreshView(TokenRefreshView):
-    """Custom refresh view to match API contract"""
+    """Refresh view to obtain a new access token from a refresh token.
+    
+    This endpoint allows you to get a new access token without needing to log in again.
+    The refresh token remains valid for 7 days.
+    """
 
     serializer_class = CustomTokenRefreshSerializer
 
@@ -48,16 +71,79 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         return data
 
 
+@extend_schema(
+    tags=["Authentication"],
+    summary="User Login",
+    description="Authenticate a user and obtain JWT tokens for API access.",
+    request=CustomTokenObtainPairSerializer,
+    responses={
+        200: OpenApiResponse(
+            description="Login successful",
+            examples={
+                "application/json": {
+                    "user_id": "550e8400-e29b-41d4-a716-446655440000",
+                    "nombre": "John Doe",
+                    "email": "user@example.com",
+                    "role": "TURISTA",
+                    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                    "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                }
+            },
+        ),
+        401: OpenApiResponse(description="Invalid email or password"),
+    },
+)
 class CustomTokenObtainPairView(TokenObtainPairView):
-    """Custom JWT token obtain view"""
+    """Login endpoint to obtain JWT tokens.
+    
+    Returns both an access token (valid for 1 hour) and a refresh token (valid for 7 days).
+    Use the access token in the Authorization header for subsequent API requests.
+    """
 
     serializer_class = CustomTokenObtainPairSerializer
 
 
+@extend_schema(
+    tags=["Authentication"],
+    summary="User Registration",
+    description="Register a new user account. No authentication required.",
+    request=UserCreateSerializer,
+    responses={
+        201: OpenApiResponse(
+            description="User registered successfully",
+            examples={
+                "application/json": {
+                    "turista_id": "550e8400-e29b-41d4-a716-446655440000",
+                    "nombre": "John Doe",
+                    "email": "user@example.com",
+                    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                }
+            },
+        ),
+        400: OpenApiResponse(description="Invalid input or email already exists"),
+    },
+)
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def register(request):
-    """Register a new user"""
+    """Register a new user account.
+    
+    **Request body:**
+    - `email`: User email (must be unique)
+    - `password`: User password (min 8 characters)
+    - `password_confirm`: Password confirmation (must match password)
+    - `nombre`: Full name (optional)
+    - `first_name`: First name (optional)
+    - `last_name`: Last name (optional)
+    - `phone`: Phone number (optional)
+    - `consentimiento_informado`: Informed consent checkbox (required, must be true)
+    
+    **Response:**
+    - `turista_id`: User ID
+    - `nombre`: User's full name
+    - `email`: User email
+    - `token`: JWT access token for immediate login
+    """
     serializer = UserCreateSerializer(data=request.data)
     if serializer.is_valid():
         user = serializer.save()
@@ -78,11 +164,37 @@ def register(request):
     return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
+@extend_schema(
+    tags=["Authentication"],
+    summary="User Logout",
+    description="Logout a user by blacklisting their refresh token.",
+    request={"type": "object", "properties": {"refresh_token": {"type": "string"}}},
+    responses={
+        200: OpenApiResponse(
+            description="Successfully logged out",
+            examples={"application/json": {"detail": "Successfully logged out."}},
+        ),
+        400: OpenApiResponse(description="Refresh token required or invalid"),
+        401: OpenApiResponse(description="User not authenticated"),
+    },
+)
 @api_view(["POST"])
+@permission_classes([IsAuthenticated])
 def logout(request):
-    """Logout user by blacklisting refresh token"""
+    """Logout the current user.
+    
+    Invalidates the refresh token so it cannot be used again.
+    After logout, the access token will still be valid until it expires.
+    
+    **Request body:**
+    - `refresh_token` or `refresh`: The refresh token to invalidate
+    
+    **Authentication:** Required (Bearer token)
+    """
     try:
-        refresh_token = request.data.get("refresh")
+        refresh_token = request.data.get("refresh") or request.data.get("refresh_token")
+        if not refresh_token:
+            return Response({"detail": "Refresh token is required."}, status=status.HTTP_400_BAD_REQUEST)
         token = RefreshToken(refresh_token)
         token.blacklist()
         return Response(

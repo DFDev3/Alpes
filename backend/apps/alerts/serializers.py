@@ -18,6 +18,9 @@ class AlertaSerializer(serializers.ModelSerializer):
 
     alerta_id = serializers.UUIDField(source="id", read_only=True)
     imagenes = ImagenAlertaSerializer(many=True, read_only=True)
+    fecha_creacion = serializers.DateTimeField(source="created_at", read_only=True)
+
+    estado_alerta = serializers.CharField(read_only=True)
 
     class Meta:
         model = Alerta
@@ -28,6 +31,8 @@ class AlertaSerializer(serializers.ModelSerializer):
             "latitud",
             "longitud",
             "fecha_creacion",
+            "imagenes",
+            "estado_alerta",
         ]
 
 
@@ -63,6 +68,7 @@ class AlertaAdminSerializer(serializers.ModelSerializer):
     alerta_id = serializers.UUIDField(source="id", read_only=True)
     ruta_nombre = serializers.CharField(source="ruta.nombre", read_only=True)
     turista_nombre = serializers.CharField(source="turista.get_full_name", read_only=True)
+    fecha_creacion = serializers.DateTimeField(source="created_at", read_only=True)
 
     class Meta:
         model = Alerta

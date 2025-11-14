@@ -26,6 +26,7 @@ DJANGO_APPS = [
 THIRD_PARTY_APPS = [
     "rest_framework",
     "rest_framework_simplejwt",
+    "rest_framework_simplejwt.token_blacklist",
     "corsheaders",
     "django_filters",
     "drf_spectacular",
@@ -137,6 +138,56 @@ REST_FRAMEWORK = {
         "rest_framework.parsers.FormParser",
     ],
     "EXCEPTION_HANDLER": "common.exceptions.custom_exception_handler",
+}
+
+# DRF Spectacular (API Documentation)
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Alpes Andes - Hiking API",
+    "DESCRIPTION": "API para la aplicación móvil de turistas y administración de rutas de senderismo en los Andes.",
+    "VERSION": "1.0.0",
+    "SERVE_PERMISSIONS": ["rest_framework.permissions.AllowAny"],
+    "SERVERS": [
+        {
+            "url": "http://localhost:8000",
+            "description": "Development server",
+        },
+        {
+            "url": "https://api.alpesandes.com",
+            "description": "Production server",
+        },
+    ],
+    "CONTACT": {
+        "name": "Alpes Andes Support",
+        "email": "support@alpesandes.com",
+    },
+    "LICENSE": {
+        "name": "MIT",
+    },
+    "AUTHENTICATION_FLOWS": {
+        "tokenAuth": {
+            "type": "http",
+            "scheme": "bearer",
+            "bearerFormat": "JWT",
+        }
+    },
+    "SECURITY_DEFINITIONS": {
+        "Bearer": {
+            "type": "apiKey",
+            "name": "Authorization",
+            "in": "header",
+            "description": "JWT token in the format: `Bearer <token>`",
+        }
+    },
+    "SECURITY": [
+        {"Bearer": []},
+    ],
+    # Improve schema generation
+    "SCHEMA_PATH_PREFIX": "/api/v1",
+    "USE_SESSION_AUTH": False,
+    "ENUM_ADD_EXPLICIT_BLANK_CHOICE": False,
+    # Sort operations and components
+    "SORT_OPERATIONS_BY_NAME": True,
+    "SORT_SECURITY_SCHEMES": True,
 }
 
 # Simple JWT

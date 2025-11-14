@@ -250,9 +250,7 @@ class AdminDashboardViewSet(viewsets.ViewSet):
 
         # Alertas por tipo
         alertas_por_tipo = (
-            alertas_queryset.values("tipo_alerta")
-            .annotate(cantidad=Count("id"))
-            .values("tipo", "cantidad")
+            alertas_queryset.values("tipo_alerta").annotate(cantidad=Count("id"))
         )
         alertas_por_tipo = [
             {"tipo": item["tipo_alerta"], "cantidad": item["cantidad"]}
@@ -261,7 +259,7 @@ class AdminDashboardViewSet(viewsets.ViewSet):
 
         # Rutas más visitadas (by experiences count)
         rutas_mas_visitadas = (
-            experiencias_queryset.values("ruta__nombre")
+            experiencias_queryset.values("ruta_id")
             .annotate(cantidad=Count("id"))
             .order_by("-cantidad")[:5]
         )
