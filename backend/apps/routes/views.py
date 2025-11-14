@@ -5,7 +5,7 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny
-from drf_spectacular.utils import extend_schema, OpenApiResponse
+from drf_spectacular.utils import extend_schema, OpenApiResponse, OpenApiExample
 from django.shortcuts import get_object_or_404
 from .models import Ruta
 from .serializers import RutaListSerializer, RutaDetailSerializer
@@ -60,8 +60,9 @@ class RutaViewSet(viewsets.ReadOnlyModelViewSet):
                 description="Routes retrieved successfully (returns array, not paginated)",
                 response=RutaListSerializer(many=True),
                 examples=[
-                    {
-                        "application/json": [
+                    OpenApiExample(
+                        "Routes List",
+                        value=[
                             {
                                 "ruta_id": "550e8400-e29b-41d4-a716-446655440000",
                                 "nombre": "Camino Zapatoca - La Fuente",
@@ -78,8 +79,8 @@ class RutaViewSet(viewsets.ReadOnlyModelViewSet):
                                 "duracion_horas": 5.0,
                                 "imagen_portada_url": "/media/rutas/2/0.jpg"
                             }
-                        ]
-                    }
+                        ],
+                    ),
                 ],
             ),
         },
