@@ -26,7 +26,22 @@ class Command(BaseCommand):
         parser.add_argument(
             "--reset",
             action="store_true",
-            help="Reset database (flush all data)",
+            help="Reset database (flush all data and re-run migrations)",
+        )
+        parser.add_argument(
+            "--reset-migrations",
+            action="store_true",
+            help="Reset migrations (delete migration files and recreate from zero)",
+        )
+        parser.add_argument(
+            "--seed",
+            action="store_true",
+            help="Run seeders after setup",
+        )
+        parser.add_argument(
+            "--force",
+            action="store_true",
+            help="Skip confirmation prompts (use with --reset)",
         )
 
     def check_database_connection(self):
@@ -101,16 +116,17 @@ class Command(BaseCommand):
             )
             return True  # Don't fail on static files
 
-    def flush_database(self):
+    def flush_database(self, force=False):
         """Flush database (clear all data)"""
         try:
-            if input(
-                self.style.WARNING(
-                    "Are you sure you want to flush the database? (yes/no): "
-                )
-            ).lower() != "yes":
-                self.stdout.write(self.style.ERROR("[!] Flush cancelled"))
-                return False
+            if not force:
+                if input(
+                    self.style.WARNING(
+                        "Are you sure you want to flush the database? (yes/no): "
+                    )
+                ).lower() != "yes":
+                    self.stdout.write(self.style.ERROR("[!] Flush cancelled"))
+                    return False
 
             self.stdout.write(self.style.WARNING("Flushing database..."))
             call_command("flush", "--noinput", verbosity=0)
@@ -121,6 +137,65 @@ class Command(BaseCommand):
         except Exception as e:
             self.stdout.write(self.style.ERROR(f"[!] Flush failed: {str(e)}"))
             return False
+
+    def reset_migrations(self):
+        """Reset migrations by deleting migration files and recreating"""
+        import os
+        from pathlib import Path
+        
+        self.stdout.write(self.style.WARNING("⚠️  Resetting migrations..."))
+        self.stdout.write(
+            self.style.WARNING(
+                "This will delete all migration files except __init__.py"
+            )
+        )
+        
+        if input("Continue? (yes/no): ").lower() != "yes":
+            self.stdout.write(self.style.ERROR("[!] Reset cancelled"))
+            return False
+        
+        # Find all migration files
+        apps_dir = Path(__file__).parent.parent.parent.parent.parent / "apps"
+        migration_files = []
+        
+        for app_dir in apps_dir.iterdir():
+            migrations_dir = app_dir / "migrations"
+            if migrations_dir.exists():
+                for migration_file in migrations_dir.glob("*.py"):
+                    if migration_file.name != "__init__.py":
+                        migration_files.append(migration_file)
+        
+        # Delete migration files
+        for migration_file in migration_files:
+            migration_file.unlink()
+            self.stdout.write(
+                self.style.WARNING(f"  Deleted: {migration_file}")
+            )
+        
+        self.stdout.write(
+            self.style.SUCCESS("[+] Migration files deleted")
+        )
+        self.stdout.write(
+            self.style.WARNING(
+                "Now run: python manage.py makemigrations"
+            )
+        )
+        return True
+
+    def run_seeders(self):
+        """Run all seeders"""
+        try:
+            self.stdout.write(self.style.WARNING("Running seeders..."))
+            call_command("seed_db", verbosity=1)
+            self.stdout.write(
+                self.style.SUCCESS("[+] Seeders completed successfully")
+            )
+            return True
+        except Exception as e:
+            self.stdout.write(
+                self.style.WARNING(f"[*] Seeders skipped: {str(e)}")
+            )
+            return True  # Don't fail on seeders
 
     def handle(self, *args, **options):
         self.stdout.write(
@@ -146,12 +221,19 @@ class Command(BaseCommand):
                 "Please ensure MySQL is running and properly configured."
             )
 
-        # Step 2: Flush database if requested
+        # Step 2: Reset migrations if requested
+        if options["reset_migrations"]:
+            if not self.reset_migrations():
+                raise CommandError("Failed to reset migrations")
+            # After resetting migrations, user needs to run makemigrations
+            return
+
+        # Step 3: Flush database if requested
         if options["reset"]:
-            if not self.flush_database():
+            if not self.flush_database(force=options.get("force", False)):
                 raise CommandError("Failed to flush database")
 
-        # Step 3: Run migrations
+        # Step 4: Run migrations
         if not self.run_migrations():
             self.stdout.write(
                 self.style.WARNING(
@@ -168,12 +250,16 @@ class Command(BaseCommand):
             except Exception as e:
                 raise CommandError(f"Migrations failed even with --fake-initial: {e}")
 
-        # Step 4: Collect static files
+        # Step 5: Collect static files
         self.collect_static_files()
 
-        # Step 5: Create superuser if requested or by default
+        # Step 6: Create superuser if requested
         if options["create_superuser"]:
             self.create_superuser()
+
+        # Step 7: Run seeders if requested
+        if options.get("seed"):
+            self.run_seeders()
 
         self.stdout.write(
             self.style.SUCCESS(
@@ -191,9 +277,8 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.WARNING(
                 "Next steps:\n"
-                "   1. Create a superuser: python manage.py createsuperuser\n"
-                "   2. Start dev server: python manage.py runserver\n"
-                "   3. Visit http://localhost:8000/admin\n"
+                "   1. Start dev server: python manage.py runserver\n"
+                "   2. Visit http://localhost:8000/admin\n"
             )
         )
 
