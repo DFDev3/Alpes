@@ -57,8 +57,30 @@ class RutaViewSet(viewsets.ReadOnlyModelViewSet):
         ],
         responses={
             200: OpenApiResponse(
-                description="Routes retrieved successfully",
+                description="Routes retrieved successfully (returns array, not paginated)",
                 response=RutaListSerializer(many=True),
+                examples=[
+                    {
+                        "application/json": [
+                            {
+                                "ruta_id": "550e8400-e29b-41d4-a716-446655440000",
+                                "nombre": "Camino Zapatoca - La Fuente",
+                                "dificultad": "MODERADA",
+                                "distancia_km": 20.0,
+                                "duracion_horas": 6.5,
+                                "imagen_portada_url": "/media/rutas/1/0.jpg"
+                            },
+                            {
+                                "ruta_id": "550e8400-e29b-41d4-a716-446655440001",
+                                "nombre": "Camino La Fuente - Guane",
+                                "dificultad": "MODERADA",
+                                "distancia_km": 13.8,
+                                "duracion_horas": 5.0,
+                                "imagen_portada_url": "/media/rutas/2/0.jpg"
+                            }
+                        ]
+                    }
+                ],
             ),
         },
     )
