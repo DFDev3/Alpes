@@ -5,7 +5,7 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny
-from drf_spectacular.utils import extend_schema, OpenApiResponse
+from drf_spectacular.utils import extend_schema, OpenApiResponse, OpenApiExample
 from django.shortcuts import get_object_or_404
 from .models import Ruta
 from .serializers import RutaListSerializer, RutaDetailSerializer
@@ -24,6 +24,7 @@ class RutaViewSet(viewsets.ReadOnlyModelViewSet):
 
     queryset = Ruta.objects.all()
     permission_classes = [AllowAny]
+    pagination_class = None  # Return all routes, no pagination
 
     def get_serializer_class(self):
         if self.action == "list":
@@ -33,7 +34,7 @@ class RutaViewSet(viewsets.ReadOnlyModelViewSet):
     @extend_schema(
         tags=["Routes"],
         summary="List All Hiking Routes",
-        description="Retrieve a paginated list of all available hiking routes with basic information.",
+        description="Retrieve a complete list of all available hiking routes with basic information.",
         parameters=[
             {
                 "name": "lang",
@@ -56,15 +57,38 @@ class RutaViewSet(viewsets.ReadOnlyModelViewSet):
         ],
         responses={
             200: OpenApiResponse(
-                description="Routes retrieved successfully",
+                description="Routes retrieved successfully (returns array, not paginated)",
                 response=RutaListSerializer(many=True),
+                examples=[
+                    OpenApiExample(
+                        "Routes List",
+                        value=[
+                            {
+                                "ruta_id": "550e8400-e29b-41d4-a716-446655440000",
+                                "nombre": "Camino Zapatoca - La Fuente",
+                                "dificultad": "MODERADA",
+                                "distancia_km": 20.0,
+                                "duracion_horas": 6.5,
+                                "imagen_portada_url": "/media/rutas/1/0.jpg"
+                            },
+                            {
+                                "ruta_id": "550e8400-e29b-41d4-a716-446655440001",
+                                "nombre": "Camino La Fuente - Guane",
+                                "dificultad": "MODERADA",
+                                "distancia_km": 13.8,
+                                "duracion_horas": 5.0,
+                                "imagen_portada_url": "/media/rutas/2/0.jpg"
+                            }
+                        ],
+                    ),
+                ],
             ),
         },
     )
     def list(self, request, *args, **kwargs):
         """List all hiking routes.
         
-        Returns a paginated list of hiking routes with:
+        Returns a complete list of all hiking routes with:
         - Route ID and name
         - Difficulty level
         - Duration and distance
@@ -75,7 +99,6 @@ class RutaViewSet(viewsets.ReadOnlyModelViewSet):
         - `lang`: Response language (default: es)
         - `search`: Search by route name
         - `dificultad`: Filter by difficulty (facil, moderada, dificil)
-        - `page`: Page number for pagination
         """
         queryset = self.get_queryset()
         lang = request.query_params.get("lang", "es")
