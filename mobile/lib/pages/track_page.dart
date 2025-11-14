@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
-import '../models/trail.dart';
+import '../models/ruta.dart';
 
 class TrackPage extends StatefulWidget {
   final String language;
-  final Trail trail;
+  final Ruta ruta;
   final VoidCallback onBack;
   final VoidCallback onReportAlert;
   final VoidCallback onLeaveExperience;
 
   const TrackPage({
     required this.language,
-    required this.trail,
+    required this.ruta,
     required this.onBack,
     required this.onReportAlert,
     required this.onLeaveExperience,
@@ -37,18 +37,15 @@ class _TrackPageState extends State<TrackPage> {
     final points = <ElevationPoint>[];
     final total = 20;
     final base = 1000.0;
-    final maxElev = base + widget.trail.elevation;
 
     for (int i = 0; i <= total; i++) {
       final progress = i / total;
-      final elevation = base +
-          (widget.trail.elevation * progress) +
-          (progress * 40 * (i % 3));
+      final elevation = 10;
 
       points.add(
         ElevationPoint(
-          distance: (widget.trail.distance * progress),
-          elevation: elevation,
+          distance: (widget.ruta.distanciaKm * progress),
+          elevation: 10,
         ),
       );
     }
@@ -59,7 +56,7 @@ class _TrackPageState extends State<TrackPage> {
   // Difficulty color helper
   // -----------------------------
   Color _difficultyColor() {
-    switch (widget.trail.difficulty) {
+    switch (widget.ruta.dificultad) {
       case "easy":
         return Colors.green;
       case "medium":
@@ -120,7 +117,7 @@ class _TrackPageState extends State<TrackPage> {
                         border: Border.all(color: _difficultyColor()),
                       ),
                       child: Text(
-                        t(widget.trail.difficulty),
+                        t(widget.ruta.dificultad),
                         style: TextStyle(
                           color: _difficultyColor(),
                           fontWeight: FontWeight.bold,
@@ -162,9 +159,9 @@ class _TrackPageState extends State<TrackPage> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                _StatBox(label: t("distance"), value: "${widget.trail.distance} km"),
-                _StatBox(label: t("duration"), value: "${widget.trail.duration} h"),
-                _StatBox(label: t("elevation"), value: "${widget.trail.elevation} m"),
+                _StatBox(label: t("distance"), value: "${widget.ruta.distanciaKm} km"),
+                _StatBox(label: t("duration"), value: "${widget.ruta.duracionHoras} h"),
+                _StatBox(label: t("elevation"), value: "mock data"),
               ],
             ),
           ),

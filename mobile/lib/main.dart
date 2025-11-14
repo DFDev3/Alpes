@@ -6,7 +6,7 @@ import 'pages/data_consent_page.dart';
 import 'pages/register_page.dart';
 import 'pages/profile_page.dart';
 import 'pages/track_page.dart';
-import 'models/trail.dart';
+import 'models/ruta.dart';
 
 // ---------------------------------------------------
 // App
@@ -39,7 +39,7 @@ class MyApp extends StatelessWidget {
 
           return TrackPage(
             language: args.language,
-            trail: args.trail,
+            ruta: args.ruta,
             onBack: () => Navigator.pop(context),
             onReportAlert: () {
               ScaffoldMessenger.of(context)
