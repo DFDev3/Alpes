@@ -24,7 +24,6 @@ class RutaListSerializer(serializers.ModelSerializer):
         fields = [
             "ruta_id",
             "nombre_i18n",
-            "dificultad",
             "dificultad_i18n",
             "distancia_km",
             "duracion_horas",
@@ -32,6 +31,9 @@ class RutaListSerializer(serializers.ModelSerializer):
         ]
 
     def get_imagen_portada_url(self, obj):
+        portada = obj.imagenes.filter(orden=0).first()
+        if portada:
+            return portada.imagen_url
         primera_imagen = obj.imagenes.first()
         return primera_imagen.imagen_url if primera_imagen else None
 
@@ -51,7 +53,6 @@ class RutaDetailSerializer(serializers.ModelSerializer):
             "ruta_id",
             "nombre_i18n",
             "descripcion_i18n",
-            "dificultad",
             "dificultad_i18n",
             "distancia_km",
             "duracion_horas",

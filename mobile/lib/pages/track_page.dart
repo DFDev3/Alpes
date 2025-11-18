@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/ruta.dart';
+import '../services/ruta_service.dart';
 
 class TrackPage extends StatefulWidget {
   final String language;
@@ -22,50 +23,85 @@ class TrackPage extends StatefulWidget {
 }
 
 class _TrackPageState extends State<TrackPage> {
-  late List<ElevationPoint> elevationData;
+  Map<String, dynamic>? _detail;
+  bool _loading = false;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    elevationData = _generateElevationData();
+    _fetchDetail();
   }
 
-  // -----------------------------
-  // Generate fake elevation profile
-  // -----------------------------
-  List<ElevationPoint> _generateElevationData() {
-    final points = <ElevationPoint>[];
-    final total = 20;
-    final base = 1000.0;
-
-    for (int i = 0; i <= total; i++) {
-      final progress = i / total;
-      final elevation = 10;
-
-      points.add(
-        ElevationPoint(
-          distance: (widget.ruta.distanciaKm * progress),
-          elevation: 10,
-        ),
-      );
+  Future<void> _fetchDetail() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final detail = await RutaService().fetchRutaDetail(widget.ruta.rutaId);
+      setState(() {
+        _detail = detail;
+      });
+    } catch (e) {
+      setState(() {
+        _error = e.toString();
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _loading = false);
+      }
     }
-    return points;
+  }
+
+  String _routeName() {
+    final lang = widget.language;
+    final fromDetail = _detail?['nombre_i18n'];
+    if (fromDetail is Map) {
+      final v = fromDetail[lang] ?? fromDetail['es'] ?? fromDetail.values.first;
+      if (v is String && v.isNotEmpty) return v;
+    } else if (fromDetail is String && fromDetail.isNotEmpty) {
+      return fromDetail;
+    }
+    return widget.ruta.nombre;
+  }
+
+  String _routeDescription() {
+    final lang = widget.language;
+    final fromDetail = _detail?['descripcion_i18n'];
+    if (fromDetail is Map) {
+      final v = fromDetail[lang] ?? fromDetail['es'] ?? fromDetail.values.first;
+      if (v is String) return v;
+    } else if (fromDetail is String) {
+      return fromDetail;
+    }
+    return '';
   }
 
   // -----------------------------
   // Difficulty color helper
   // -----------------------------
   Color _difficultyColor() {
-    switch (widget.ruta.dificultad) {
-      case "easy":
-        return Colors.green;
-      case "medium":
-        return Colors.orange;
-      case "hard":
-        return Colors.red;
-      default:
-        return Colors.grey;
+    final value = (_detail?['dificultad'] as String?) ?? widget.ruta.dificultad;
+    final v = value.toLowerCase();
+    if (v.contains('facil') || v.contains('easy')) return Colors.green;
+    if (v.contains('moderad') || v.contains('moderate') || v.contains('medium')) return Colors.orange;
+    if (v.contains('dificil') || v.contains('hard')) return Colors.red;
+    return Colors.grey;
+  }
+
+  List<Map<String, dynamic>> _gallery() {
+    final g = _detail?['galeria'];
+    if (g is List) {
+      return g.whereType<Map<String, dynamic>>().toList();
     }
+    return const [];
+  }
+
+  String _imgUrl(String url) {
+    if (url.startsWith('http://') || url.startsWith('https://')) return url;
+    if (!url.startsWith('/')) return 'http://127.0.0.1:8000/$url';
+    return 'http://127.0.0.1:8000$url';
   }
 
   // -----------------------------
@@ -73,8 +109,6 @@ class _TrackPageState extends State<TrackPage> {
   // -----------------------------
   @override
   Widget build(BuildContext context) {
-    final t = (String key) => getTranslation(widget.language, key);
-
     return Scaffold(
       backgroundColor: Colors.grey[50],
       body: Column(
@@ -95,7 +129,7 @@ class _TrackPageState extends State<TrackPage> {
                     children: [
                       const Icon(Icons.arrow_back, size: 22),
                       const SizedBox(width: 8),
-                      Text(t("backToDashboard")),
+                      const Text("Back"),
                     ],
                   ),
                 ),
@@ -105,7 +139,7 @@ class _TrackPageState extends State<TrackPage> {
                   children: [
                     Expanded(
                       child: Text(
-                        "Texto 1",
+                        _routeName(),
                         style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
                       ),
                     ),
@@ -117,7 +151,7 @@ class _TrackPageState extends State<TrackPage> {
                         border: Border.all(color: _difficultyColor()),
                       ),
                       child: Text(
-                        t(widget.ruta.dificultad),
+                        ((_detail?['dificultad'] as String?) ?? widget.ruta.dificultad),
                         style: TextStyle(
                           color: _difficultyColor(),
                           fontWeight: FontWeight.bold,
@@ -126,75 +160,57 @@ class _TrackPageState extends State<TrackPage> {
                     )
                   ],
                 ),
-                Text(
-                  "Texto 2",
-                  style: const TextStyle(color: Colors.grey),
+                if (_loading)
+                  const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: LinearProgressIndicator(minHeight: 2),
+                ),
+                if (_error != null)
+                  Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(_error!, style: const TextStyle(color: Colors.red)),
+                ),
+                if (_routeDescription().isNotEmpty)
+                  Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    _routeDescription(),
+                    style: const TextStyle(color: Colors.grey),
+                  ),
                 ),
               ],
             ),
           ),
 
-          // MAP PLACEHOLDER
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.green[100],
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Center(
-                  child: Text(
-                    t("mapPlaceholder"),
-                    style: const TextStyle(fontSize: 18, color: Colors.black54),
-                  ),
-                ),
-              ),
+          // MAP IMAGE (mapa.jpg)
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: _buildImageOrFallback(_mapImageUrl(), label: 'Map'),
             ),
           ),
 
-          // TRAIL STATS
+          // ELEVATION IMAGE (elevacion.jpg)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: _buildImageOrFallback(_elevationImageUrl(), label: 'Elevation'),
+            ),
+          ),
+
+          // Removed: gallery thumbs
+
+          // TRAIL STATS (distance, duration)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                _StatBox(label: t("distance"), value: "${widget.ruta.distanciaKm} km"),
-                _StatBox(label: t("duration"), value: "${widget.ruta.duracionHoras} h"),
-                _StatBox(label: t("elevation"), value: "mock data"),
+                const _StatBox(label: "Distance", valueLabel: "km"),
+                const _StatBox(label: "Duration", valueLabel: "h"),
               ],
-            ),
-          ),
-
-          // ELEVATION PROFILE
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.black12),
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.terrain),
-                      const SizedBox(width: 8),
-                      Text(
-                        t("elevationProfile"),
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                      )
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    height: 150,
-                    child: Placeholder(), // replace with fl_chart later
-                  ),
-                ],
-              ),
             ),
           ),
 
@@ -207,7 +223,7 @@ class _TrackPageState extends State<TrackPage> {
                   child: OutlinedButton.icon(
                     onPressed: widget.onReportAlert,
                     icon: const Icon(Icons.report),
-                    label: Text(t("reportAlert")),
+                    label: const Text("Report Alert"),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -215,7 +231,7 @@ class _TrackPageState extends State<TrackPage> {
                   child: OutlinedButton.icon(
                     onPressed: widget.onLeaveExperience,
                     icon: const Icon(Icons.star),
-                    label: Text(t("leaveExperience")),
+                    label: const Text("Leave Experience"),
                   ),
                 ),
               ],
@@ -233,12 +249,18 @@ class _TrackPageState extends State<TrackPage> {
 
 class _StatBox extends StatelessWidget {
   final String label;
-  final String value;
+  final String valueLabel;
 
-  const _StatBox({required this.label, required this.value});
+  const _StatBox({required this.label, required this.valueLabel});
 
   @override
   Widget build(BuildContext context) {
+    final track = context.findAncestorStateOfType<_TrackPageState>();
+    final distance = track?.widget.ruta.distanciaKm;
+    final duration = track?.widget.ruta.duracionHoras;
+    final value = label.toLowerCase().contains('distance')
+        ? (distance != null ? '$distance $valueLabel' : '-')
+        : (duration != null ? '$duration $valueLabel' : '-');
     return Column(
       children: [
         Text(label, style: const TextStyle(color: Colors.grey)),
@@ -249,19 +271,56 @@ class _StatBox extends StatelessWidget {
   }
 }
 
-class ElevationPoint {
-  final double distance;
-  final double elevation;
+extension _TrackImages on _TrackPageState {
+  // Build either a valid network image or a fallback container
+  Widget _buildImageOrFallback(String? url, {required String label}) {
+    if (url == null || url.isEmpty) {
+      return Container(
+        height: 220,
+        width: double.infinity,
+        color: Colors.grey[300],
+        alignment: Alignment.center,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.image, size: 24),
+            const SizedBox(width: 8),
+            Text('$label not available'),
+          ],
+        ),
+      );
+    }
+    return Image.network(url, height: 220, width: double.infinity, fit: BoxFit.cover);
+  }
 
-  ElevationPoint({required this.distance, required this.elevation});
+  // Derive base directory from any known image URL (galeria or portada)
+  String? _baseDir() {
+    String? anyUrl;
+    final gal = _gallery();
+    if (gal.isNotEmpty) {
+      final url = (gal.first['imagen_url'] ?? '').toString();
+      if (url.isNotEmpty) anyUrl = _imgUrl(url);
+    }
+    anyUrl ??= widget.ruta.imagenPortadaUrl.isNotEmpty ? _imgUrl(widget.ruta.imagenPortadaUrl) : null;
+    if (anyUrl == null || anyUrl.isEmpty) return null;
+    final lastSlash = anyUrl.lastIndexOf('/');
+    if (lastSlash <= 0) return null;
+    return anyUrl.substring(0, lastSlash); // drop filename
+  }
+
+  String? _mapImageUrl() {
+    final base = _baseDir();
+    if (base == null) return null;
+    return '$base/mapa.jpg';
+    }
+
+  String? _elevationImageUrl() {
+    final base = _baseDir();
+    if (base == null) return null;
+    return '$base/elevacion.jpg';
+  }
 }
 
 
 
-// ----------------------------------------------------
-// TRANSLATION PLACEHOLDER
-// ----------------------------------------------------
-String getTranslation(String lang, String key) {
-  // Replace with your actual logic
-  return key;
-}
+// Removed translation placeholder; using plain strings for labels

@@ -27,16 +27,23 @@ class _HomePageState extends State<HomePage> {
 
 
   Color _difficultyColor(String difficulty) {
-    switch (difficulty) {
-      case 'easy':
-        return Colors.green.shade100;
-      case 'medium':
-        return Colors.yellow.shade100;
-      case 'hard':
-        return Colors.red.shade100;
-      default:
-        return Colors.grey.shade100;
+    String norm = difficulty.toLowerCase();
+    norm = norm
+        .replaceAll('á', 'a')
+        .replaceAll('é', 'e')
+        .replaceAll('í', 'i')
+        .replaceAll('ó', 'o')
+        .replaceAll('ú', 'u');
+    if (norm.contains('facil') || norm.contains('easy')) {
+      return Colors.green.shade100;
     }
+    if (norm.contains('moderad') || norm.contains('moderate') || norm.contains('medium')) {
+      return Colors.yellow.shade100;
+    }
+    if (norm.contains('dificil') || norm.contains('hard')) {
+      return Colors.red.shade100;
+    }
+    return Colors.grey.shade100;
   }
 
   void _openGeneralMap() {
@@ -49,16 +56,8 @@ class _HomePageState extends State<HomePage> {
         .showSnackBar(const SnackBar(content: Text('Services directory opened')));
   }
 
-  void _selectTrail(Ruta trail) {
-    Navigator.pushNamed(context, '/track', arguments: MapScreenArguments(
-      language: 'en',
-      ruta: trail,
-    ));
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text('Selected: ${trail.nombre[1]}')));
-  }
+  // Removed unused _selectTrail to avoid lint errors
 
-  @override
   @override
 Widget build(BuildContext context) {
   return Scaffold(
@@ -236,11 +235,11 @@ Widget build(BuildContext context) {
                         onTap: () {
                           Navigator.pushNamed(
                             context,
-                            '/track',
-                            arguments: {
-                              'language': 'en',
-                              'ruta': ruta,
-                            },
+                            '/rutas/${ruta.rutaId}',
+                            arguments: MapScreenArguments(
+                              language: 'en',
+                              ruta: ruta,
+                            ),
                           );
                         },
                         child: Card(
@@ -322,8 +321,7 @@ Widget build(BuildContext context) {
                                         vertical: 4,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: _difficultyColor(
-                                            ruta.dificultad.toLowerCase()),
+                                        color: _difficultyColor(ruta.dificultad),
                                         borderRadius:
                                             BorderRadius.circular(12),
                                       ),

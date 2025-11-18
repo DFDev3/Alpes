@@ -60,20 +60,18 @@ class RutaViewSet(viewsets.ReadOnlyModelViewSet):
                             {
                                 "ruta_id": "550e8400-e29b-41d4-a716-446655440000",
                                 "nombre_i18n": {"es": "Camino Zapatoca - La Fuente", "en": "Path Zapatoca - La Fuente", "fr": "Chemin Zapatoca - La Fuente"},
-                                "dificultad": "MODERADA",
                                 "dificultad_i18n": {"es": "Moderada", "en": "Moderate", "fr": "Modéré"},
                                 "distancia_km": 20.0,
                                 "duracion_horas": 6.5,
-                                "imagen_portada_url": "/media/rutas/1/0.jpg"
+                                "imagen_portada_url": "/media/rutas/zapatoca_fuente/banner.jpg"
                             },
                             {
                                 "ruta_id": "550e8400-e29b-41d4-a716-446655440001",
                                 "nombre_i18n": {"es": "Camino La Fuente - Guane", "en": "Path La Fuente - Guane", "fr": "Chemin La Fuente - Guane"},
-                                "dificultad": "MODERADA",
                                 "dificultad_i18n": {"es": "Moderada", "en": "Moderate", "fr": "Modéré"},
                                 "distancia_km": 13.8,
                                 "duracion_horas": 5.0,
-                                "imagen_portada_url": "/media/rutas/2/0.jpg"
+                                "imagen_portada_url": "/media/rutas/fuente_guane/banner.jpg"
                             }
                         ],
                     ),
@@ -123,7 +121,6 @@ class RutaViewSet(viewsets.ReadOnlyModelViewSet):
                                 "en": "Classic mountain route connecting Zapatoca to La Fuente. A moderate trek ideal for experienced hikers.",
                                 "fr": "Itinéraire classique de montagne reliant Zapatoca à La Fuente. Une randonnée modérée idéale pour les randonneurs expérimentés."
                             },
-                            "dificultad": "MODERADA",
                             "dificultad_i18n": {
                                 "es": "Moderada",
                                 "en": "Moderate",
@@ -133,8 +130,9 @@ class RutaViewSet(viewsets.ReadOnlyModelViewSet):
                             "duracion_horas": 6.5,
                             "geofence_polygon": {"type": "Polygon", "coordinates": [[[-73.5, 6.5], [-73.4, 6.5], [-73.4, 6.6], [-73.5, 6.6], [-73.5, 6.5]]]},
                             "galeria": [
-                                {"imagen_url": "/media/rutas/1/0.jpg", "orden": 0},
-                                {"imagen_url": "/media/rutas/1/1.jpg", "orden": 1}
+                                {"imagen_url": "/media/rutas/zapatoca_fuente/banner.jpg", "orden": 0},
+                                {"imagen_url": "/media/rutas/zapatoca_fuente/mapa.jpg", "orden": 1},
+                                {"imagen_url": "/media/rutas/zapatoca_fuente/elevacion.jpg", "orden": 2}
                             ],
                             "servicios": [],
                             "conectividad": [],

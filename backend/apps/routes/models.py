@@ -26,9 +26,6 @@ class Ruta(UUIDModelMixin, TimeStampedModelMixin):
     )
     distancia_km = models.FloatField(_("distancia en km"))
     duracion_horas = models.FloatField(_("duración en horas"))
-    dificultad = models.CharField(
-        _("dificultad"), max_length=20, choices=Dificultad.choices
-    )
     dificultad_i18n = models.JSONField(
         _("dificultad i18n"),
         default=dict,
@@ -48,7 +45,7 @@ class Ruta(UUIDModelMixin, TimeStampedModelMixin):
 
     def __str__(self):
         nombre_es = self.nombre_i18n.get("es", "Sin nombre")
-        return f"{nombre_es} ({self.dificultad})"
+        return f"{nombre_es}"
 
     @property
     def nombre(self):

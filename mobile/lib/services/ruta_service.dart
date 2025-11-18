@@ -36,4 +36,19 @@ class RutaService {
         .map((item) => Ruta.fromJson(Map<String, dynamic>.from(item)))
         .toList();
   }
+
+  Future<Map<String, dynamic>> fetchRutaDetail(String rutaId) async {
+    final url = Uri.parse('$baseUrl/rutas/$rutaId/');
+    final response = await http.get(url);
+
+    if (response.statusCode != 200) {
+      throw Exception("Failed to load ruta detail: ${response.statusCode}");
+    }
+
+    final decoded = json.decode(response.body);
+    if (decoded is Map<String, dynamic>) {
+      return decoded;
+    }
+    throw Exception('Unexpected ruta detail response shape');
+  }
 }

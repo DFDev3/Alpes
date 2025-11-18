@@ -43,20 +43,23 @@ class Command(BaseCommand):
                 },
                 "distancia_km": 20.0,
                 "duracion_horas": 6.5,
-                "dificultad": "MODERADA",
                 "dificultad_i18n": {
-                    "es": "Moderada",
-                    "en": "Moderate",
-                    "fr": "Modéré",
+                    "es": "Dificil",
+                    "en": "Hard",
+                    "fr": "Difficile",
                 },
                 "imagenes": [
                     {
-                        "imagen_url": "/media/rutas/1/0.jpg",
+                        "imagen_url": "/media/rutas/zapatoca_fuente/banner.jpg",
                         "orden": 0,
                     },
                     {
-                        "imagen_url": "/media/rutas/1/1.jpg",
+                        "imagen_url": "/media/rutas/zapatoca_fuente/mapa.jpg",
                         "orden": 1,
+                    },
+                    {
+                        "imagen_url": "/media/rutas/zapatoca_fuente/elevacion.jpg",
+                        "orden": 2,
                     },
                 ],
             },
@@ -73,20 +76,23 @@ class Command(BaseCommand):
                 },
                 "distancia_km": 13.8,
                 "duracion_horas": 5.0,
-                "dificultad": "MODERADA",
                 "dificultad_i18n": {
-                    "es": "Moderada",
-                    "en": "Moderate",
-                    "fr": "Modéré",
+                    "es": "Facil",
+                    "en": "Easy",
+                    "fr": "Facile",
                 },
                 "imagenes": [
                     {
-                        "imagen_url": "/media/rutas/2/0.jpg",
+                        "imagen_url": "/media/rutas/fuente_guane/banner.jpg",
                         "orden": 0,
                     },
                     {
-                        "imagen_url": "/media/rutas/2/1.jpg",
+                        "imagen_url": "/media/rutas/fuente_guane/mapa.jpg",
                         "orden": 1,
+                    },
+                    {
+                        "imagen_url": "/media/rutas/fuente_guane/elevacion.jpg",
+                        "orden": 2,
                     },
                 ],
             },
@@ -142,20 +148,40 @@ class Command(BaseCommand):
                 img.save(update_fields=["imagen_url"])
                 updated_images += 1
 
+        # Optional cleanup: remove legacy numeric-folder images like /media/rutas/1/1.jpg
+        removed_legacy = 0
+        from urllib.parse import urlparse
+        import re
+        numeric_segment = re.compile(r"^\d+$")
+        for img in ImagenRuta.objects.all():
+            try:
+                parsed = urlparse(img.imagen_url)
+                parts = parsed.path.split('/')
+                # expect ['', 'media', 'rutas', '<segment>', '<file>']
+                if len(parts) >= 5 and parts[2] == 'rutas' and numeric_segment.match(parts[3] or ''):
+                    img.delete()
+                    removed_legacy += 1
+            except Exception:
+                continue
+
         self.stdout.write(self.style.SUCCESS("\n" + "=" * 50))
         self.stdout.write(
             self.style.SUCCESS(f"✓ Created: {created_count} | ⚠️  Skipped: {skipped_count}")
         )
         self.stdout.write(self.style.SUCCESS(f"✓ Updated images to absolute URLs: {updated_images}"))
+        if removed_legacy:
+            self.stdout.write(self.style.SUCCESS(f"✓ Removed legacy numeric images: {removed_legacy}"))
         self.stdout.write(self.style.SUCCESS("=" * 50 + "\n"))
 
         self.stdout.write(
             self.style.WARNING(
-                "📸 Important: Make sure to place image files at:\n"
-                "   - backend/media/rutas/1/0.jpg (portada/cover)\n"
-                "   - backend/media/rutas/1/1.jpg\n"
-                "   - backend/media/rutas/2/0.jpg (portada/cover)\n"
-                "   - backend/media/rutas/2/1.jpg\n"
+                "📸 Important: Place per-route images using slugs, not numbers:\n"
+                "   - backend/media/rutas/zapatoca_fuente/banner.jpg (cover)\n"
+                "   - backend/media/rutas/zapatoca_fuente/mapa.jpg\n"
+                "   - backend/media/rutas/zapatoca_fuente/elevacion.jpg\n"
+                "   - backend/media/rutas/fuente_guane/banner.jpg (cover)\n"
+                "   - backend/media/rutas/fuente_guane/mapa.jpg\n"
+                "   - backend/media/rutas/fuente_guane/elevacion.jpg\n"
                 "   These will be served at http://127.0.0.1:8000/media/... by Django dev server.\n"
             )
         )
