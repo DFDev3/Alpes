@@ -1,7 +1,7 @@
 """
 Serializers for Routes app
 """
-from rest_framework import serializers
+from rest_framework import serializers  # type: ignore
 from .models import Ruta, ImagenRuta
 
 

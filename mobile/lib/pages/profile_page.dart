@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../services/auth_service.dart';
+import '../services/user_service.dart';
 
 class UserProfile {
   String id;
@@ -6,6 +8,11 @@ class UserProfile {
   String email;
   String nationality;
   String? emergencyContact;
+  String? phone;
+  String? role;
+  String? avatar;
+  String? createdAt;
+  bool? consent;
 
   UserProfile({
     required this.id,
@@ -13,6 +20,11 @@ class UserProfile {
     required this.email,
     required this.nationality,
     this.emergencyContact,
+    this.phone,
+    this.role,
+    this.avatar,
+    this.createdAt,
+    this.consent,
   });
 }
 
@@ -35,33 +47,89 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
+  late UserProfile baseUser;
   late UserProfile editedUser;
-  bool isEditing = false;
+  // Editing removed for now; focusing on displaying fetched data
+  bool isEditing = false; // edit mode toggle
+  bool _loading = true;
+  bool _saving = false;
+  String _editName = '';
+  String _editEmail = '';
+  String _editPhone = '';
+  bool _editConsent = false;
 
   @override
   void initState() {
     super.initState();
-    editedUser = UserProfile(
-      id: widget.user.id,
-      name: widget.user.name,
-      email: widget.user.email,
-      nationality: widget.user.nationality,
-      emergencyContact: widget.user.emergencyContact,
-    );
+    // Start with passed user as fallback
+    baseUser = widget.user;
+    editedUser = _clone(baseUser);
+    // Try to load cached currentUser immediately
+    final auth = AuthService();
+    final cached = auth.currentUser;
+    if (cached != null) {
+      baseUser = _fromCurrentUser(cached, fallback: baseUser);
+      editedUser = _clone(baseUser);
+    }
+    // Fetch fresh profile from API if logged in
+    if (auth.isLoggedIn) {
+      _fetchMe();
+    } else {
+      _loading = false;
+    }
   }
 
-  void _saveChanges() {
-    widget.onUpdateUser(editedUser);
-    setState(() => isEditing = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Profile updated successfully')),
-    );
+  void _beginEdit() {
+    setState(() {
+      _editName = baseUser.name;
+      _editEmail = baseUser.email;
+      _editPhone = baseUser.phone ?? '';
+      _editConsent = baseUser.consent == true;
+      isEditing = true;
+    });
   }
 
   void _cancelEdit() {
     setState(() {
-      editedUser = widget.user;
       isEditing = false;
+      _editName = '';
+      _editEmail = '';
+      _editPhone = '';
+      _editConsent = baseUser.consent == true;
+    });
+  }
+
+  void _saveChanges() {
+    setState(() => _saving = true);
+    UserService()
+        .updateCurrentUser(
+          name: _editName,
+          email: _editEmail,
+          phone: _editPhone,
+          consent: _editConsent,
+        )
+        .then((data) {
+      if (!mounted) return;
+      setState(() {
+        baseUser = _fromCurrentUser(data, fallback: baseUser);
+        baseUser.phone = data['phone']?.toString() ?? baseUser.phone;
+        baseUser.consent = data['consentimiento_informado'] is bool
+            ? data['consentimiento_informado']
+            : baseUser.consent;
+        isEditing = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile updated successfully')),
+      );
+    }).catchError((e) {
+      final msg = e.toString().replaceFirst('Exception: ', '');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(msg)),
+        );
+      }
+    }).whenComplete(() {
+      if (mounted) setState(() => _saving = false);
     });
   }
 
@@ -126,17 +194,23 @@ class _ProfilePageState extends State<ProfilePage> {
                       padding: const EdgeInsets.all(24),
                       child: Column(
                         children: [
-                          CircleAvatar(
-                            radius: 45,
-                            backgroundColor: Colors.green.shade600,
-                            child: Text(
-                              _getInitials(widget.user.name),
-                              style: const TextStyle(
-                                  fontSize: 28, color: Colors.white),
+                          if (baseUser.avatar != null && baseUser.avatar!.isNotEmpty)
+                            CircleAvatar(
+                              radius: 45,
+                              backgroundImage: NetworkImage(baseUser.avatar!),
+                            )
+                          else
+                            CircleAvatar(
+                              radius: 45,
+                              backgroundColor: Colors.green.shade600,
+                              child: Text(
+                                _getInitials(baseUser.name),
+                                style: const TextStyle(
+                                    fontSize: 28, color: Colors.white),
+                              ),
                             ),
-                          ),
                           const SizedBox(height: 12),
-                          Text(widget.user.name,
+                          Text(baseUser.name,
                               style: const TextStyle(
                                   fontSize: 20, fontWeight: FontWeight.w600)),
                           const SizedBox(height: 6),
@@ -146,7 +220,7 @@ class _ProfilePageState extends State<ProfilePage> {
                               const Icon(Icons.calendar_today,
                                   size: 16, color: Colors.grey),
                               const SizedBox(width: 6),
-                              Text('Member since ${_memberSince()}',
+                                Text(_memberSince(),
                                   style: const TextStyle(color: Colors.grey)),
                             ],
                           ),
@@ -166,6 +240,8 @@ class _ProfilePageState extends State<ProfilePage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          if (_loading)
+                            const LinearProgressIndicator(minHeight: 2),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
@@ -182,8 +258,7 @@ class _ProfilePageState extends State<ProfilePage> {
                               ),
                               if (!isEditing)
                                 OutlinedButton.icon(
-                                  onPressed: () =>
-                                      setState(() => isEditing = true),
+                                  onPressed: _beginEdit,
                                   icon: const Icon(Icons.edit, size: 16),
                                   label: const Text('Edit Profile'),
                                 ),
@@ -191,41 +266,78 @@ class _ProfilePageState extends State<ProfilePage> {
                           ),
                           const SizedBox(height: 16),
 
-                          // Name
-                          _buildEditableField(
-                            icon: Icons.person,
-                            label: 'Name',
-                            value: editedUser.name,
-                            onChanged: (v) =>
-                                setState(() => editedUser.name = v),
-                          ),
-
-                          // Email
-                          _buildEditableField(
-                            icon: Icons.email,
-                            label: 'Email',
-                            value: editedUser.email,
-                            onChanged: (v) =>
-                                setState(() => editedUser.email = v),
-                          ),
-
-                          // Nationality
-                          _buildEditableField(
-                            icon: Icons.public,
-                            label: 'Nationality',
-                            value: editedUser.nationality,
-                            onChanged: (v) =>
-                                setState(() => editedUser.nationality = v),
-                          ),
-
-                          // Emergency Contact
-                          _buildEditableField(
-                            icon: Icons.phone,
-                            label: 'Emergency Contact',
-                            value: editedUser.emergencyContact ?? '',
-                            onChanged: (v) => setState(
-                                () => editedUser.emergencyContact = v),
-                          ),
+                          if (!isEditing) ...[
+                            _infoRow(Icons.person, 'Name', baseUser.name),
+                            _infoRow(Icons.email, 'Email', baseUser.email),
+                            _infoRow(Icons.phone, 'Phone', baseUser.phone ?? '-'),
+                            _infoRow(Icons.badge, 'Role', baseUser.role ?? '-'),
+                            _infoRow(
+                                Icons.verified_user,
+                                'Consent',
+                                baseUser.consent == true
+                                    ? 'Granted'
+                                    : 'Not Granted'),
+                            if (baseUser.createdAt != null)
+                              _infoRow(Icons.calendar_month, 'Created',
+                                  baseUser.createdAt!.split('T').first),
+                          ] else ...[
+                            _editField(
+                              label: 'Name',
+                              initial: _editName,
+                              icon: Icons.person,
+                              onChanged: (v) => _editName = v,
+                            ),
+                            _editField(
+                              label: 'Email',
+                              initial: _editEmail,
+                              icon: Icons.email,
+                              keyboard: TextInputType.emailAddress,
+                              onChanged: (v) => _editEmail = v,
+                            ),
+                            _editField(
+                              label: 'Phone',
+                              initial: _editPhone,
+                              icon: Icons.phone,
+                              keyboard: TextInputType.phone,
+                              onChanged: (v) => _editPhone = v,
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.verified_user,
+                                      color: Colors.green, size: 18),
+                                  const SizedBox(width: 8),
+                                  const Text('Consent',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.w600)),
+                                  const Spacer(),
+                                  Switch(
+                                      value: _editConsent,
+                                      onChanged: (v) =>
+                                          setState(() => _editConsent = v)),
+                                ],
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: Row(
+                                children: const [
+                                  Icon(Icons.image,
+                                      color: Colors.green, size: 18),
+                                  SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Avatar update requires file upload (not implemented)',
+                                      style: TextStyle(
+                                          fontStyle: FontStyle.italic,
+                                          color: Colors.black54),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
 
                           if (isEditing)
                             Padding(
@@ -234,16 +346,29 @@ class _ProfilePageState extends State<ProfilePage> {
                                 children: [
                                   Expanded(
                                     child: ElevatedButton(
-                                      onPressed: _saveChanges,
+                                      onPressed:
+                                          _saving ? null : _saveChanges,
                                       style: ElevatedButton.styleFrom(
                                           backgroundColor: Colors.green),
-                                      child: const Text('Save Changes'),
+                                      child: _saving
+                                          ? const SizedBox(
+                                              height: 20,
+                                              width: 20,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                valueColor:
+                                                    AlwaysStoppedAnimation(
+                                                        Colors.white),
+                                              ),
+                                            )
+                                          : const Text('Save Changes'),
                                     ),
                                   ),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: OutlinedButton(
-                                      onPressed: _cancelEdit,
+                                      onPressed:
+                                          _saving ? null : _cancelEdit,
                                       child: const Text('Cancel'),
                                     ),
                                   ),
@@ -284,40 +409,6 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  Widget _buildEditableField({
-    required IconData icon,
-    required String label,
-    required String value,
-    required ValueChanged<String> onChanged,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            Icon(icon, color: Colors.green, size: 18),
-            const SizedBox(width: 6),
-            Text(label,
-                style: const TextStyle(fontWeight: FontWeight.w600)),
-          ]),
-          const SizedBox(height: 6),
-          isEditing
-              ? TextField(
-                  decoration: const InputDecoration(
-                    border: OutlineInputBorder(),
-                  ),
-                  controller: TextEditingController(text: value),
-                  onChanged: onChanged,
-                )
-              : Padding(
-                  padding: const EdgeInsets.only(left: 28),
-                  child: Text(value.isEmpty ? '-' : value),
-                ),
-        ],
-      ),
-    );
-  }
 
   void _showLogoutDialog(BuildContext context) {
     showDialog(
@@ -342,4 +433,118 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
     );
   }
+
+  UserProfile _clone(UserProfile u) => UserProfile(
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        nationality: u.nationality,
+        emergencyContact: u.emergencyContact,
+      phone: u.phone,
+      role: u.role,
+      avatar: u.avatar,
+      createdAt: u.createdAt,
+      consent: u.consent,
+      );
+
+  UserProfile _fromCurrentUser(Map<String, dynamic> m, {required UserProfile fallback}) {
+    String name = (m['nombre'] ?? '').toString().trim();
+    if (name.isEmpty) {
+      final first = (m['first_name'] ?? '').toString().trim();
+      final last = (m['last_name'] ?? '').toString().trim();
+      name = [first, last].where((e) => e.isNotEmpty).join(' ');
+      if (name.isEmpty) name = (m['email'] ?? fallback.name).toString();
+    }
+    return UserProfile(
+      id: (m['user_id'] ?? m['id'] ?? fallback.id).toString(),
+      name: name,
+      email: (m['email'] ?? fallback.email).toString(),
+      nationality: fallback.nationality,
+      emergencyContact: fallback.emergencyContact,
+      phone: (m['phone'] ?? fallback.phone)?.toString(),
+      role: (m['role'] ?? fallback.role)?.toString(),
+      avatar: (m['avatar'] ?? fallback.avatar)?.toString(),
+      createdAt: (m['created_at'] ?? fallback.createdAt)?.toString(),
+      consent: m['consentimiento_informado'] is bool ? m['consentimiento_informado'] : fallback.consent,
+    );
+  }
+
+  Future<void> _fetchMe() async {
+    setState(() => _loading = true);
+    try {
+      final me = await UserService().fetchCurrentUser();
+      if (!mounted) return;
+      setState(() {
+        baseUser = _fromCurrentUser(me, fallback: baseUser);
+        editedUser = _clone(baseUser);
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+      );
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Widget _editField({
+    required String label,
+    required String initial,
+    required IconData icon,
+    TextInputType keyboard = TextInputType.text,
+    required ValueChanged<String> onChanged,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: Colors.green, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
+                TextFormField(
+                  initialValue: initial,
+                  keyboardType: keyboard,
+                  onChanged: onChanged,
+                  decoration: const InputDecoration(
+                    border: OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Widget _infoRow(IconData icon, String label, String value) {
+  return Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, color: Colors.green, size: 18),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 4),
+              Text(value, style: const TextStyle(color: Colors.black87)),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }

@@ -4,7 +4,7 @@ Usage: python manage.py seed_routes
 """
 
 import os
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand # type: ignore
 from apps.routes.models import Ruta, ImagenRuta
 
 

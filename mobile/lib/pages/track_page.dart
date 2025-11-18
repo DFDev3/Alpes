@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/ruta.dart';
 import '../services/ruta_service.dart';
@@ -26,6 +27,7 @@ class _TrackPageState extends State<TrackPage> {
   Map<String, dynamic>? _detail;
   bool _loading = false;
   String? _error;
+  final Map<String, double> _aspectCache = {};
 
   @override
   void initState() {
@@ -111,8 +113,11 @@ class _TrackPageState extends State<TrackPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.grey[50],
-      body: Column(
-        children: [
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
           // HEADER
           Container(
             padding: const EdgeInsets.only(top: 50, left: 16, right: 16, bottom: 16),
@@ -187,7 +192,7 @@ class _TrackPageState extends State<TrackPage> {
             padding: const EdgeInsets.all(16),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(16),
-              child: _buildImageOrFallback(_mapImageUrl(), label: 'Map'),
+              child: _imageWithAspect(_mapImageUrl(), label: 'Map'),
             ),
           ),
 
@@ -196,7 +201,7 @@ class _TrackPageState extends State<TrackPage> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(16),
-              child: _buildImageOrFallback(_elevationImageUrl(), label: 'Elevation'),
+              child: _imageWithAspect(_elevationImageUrl(), label: 'Elevation'),
             ),
           ),
 
@@ -237,7 +242,9 @@ class _TrackPageState extends State<TrackPage> {
               ],
             ),
           ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -272,8 +279,8 @@ class _StatBox extends StatelessWidget {
 }
 
 extension _TrackImages on _TrackPageState {
-  // Build either a valid network image or a fallback container
-  Widget _buildImageOrFallback(String? url, {required String label}) {
+  // Build a responsive image that preserves aspect ratio and shows entire image
+  Widget _imageWithAspect(String? url, {required String label}) {
     if (url == null || url.isEmpty) {
       return Container(
         height: 220,
@@ -290,7 +297,24 @@ extension _TrackImages on _TrackPageState {
         ),
       );
     }
-    return Image.network(url, height: 220, width: double.infinity, fit: BoxFit.cover);
+    return FutureBuilder<double>(
+      future: _getAspectRatio(url),
+      builder: (context, snapshot) {
+        final ratio = snapshot.data;
+        if (ratio == null) {
+          // Loading or failed: show contained image with a reasonable height
+          return SizedBox(
+            height: 220,
+            width: double.infinity,
+            child: Image.network(url, fit: BoxFit.contain),
+          );
+        }
+        return AspectRatio(
+          aspectRatio: ratio,
+          child: Image.network(url, fit: BoxFit.contain),
+        );
+      },
+    );
   }
 
   // Derive base directory from any known image URL (galeria or portada)
@@ -318,6 +342,31 @@ extension _TrackImages on _TrackPageState {
     final base = _baseDir();
     if (base == null) return null;
     return '$base/elevacion.jpg';
+  }
+
+  Future<double> _getAspectRatio(String url) async {
+    if (_aspectCache.containsKey(url)) return _aspectCache[url]!;
+    final completer = Completer<double>();
+    final img = Image.network(url);
+    final ImageStream stream = img.image.resolve(const ImageConfiguration());
+    ImageStreamListener? listener;
+    listener = ImageStreamListener((ImageInfo info, bool syncCall) {
+      final width = info.image.width.toDouble();
+      final height = info.image.height.toDouble();
+      if (height > 0) {
+        final ratio = width / height;
+        _aspectCache[url] = ratio;
+        completer.complete(ratio);
+      } else {
+        completer.complete(16 / 9);
+      }
+      stream.removeListener(listener!);
+    }, onError: (error, stackTrace) {
+      completer.complete(16 / 9);
+      stream.removeListener(listener!);
+    });
+    stream.addListener(listener);
+    return completer.future;
   }
 }
 

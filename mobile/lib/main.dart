@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'services/auth_service.dart';
 import 'pages/home_page.dart';
 import 'pages/login_page.dart';
 import 'pages/welcome_page.dart';
@@ -12,7 +13,9 @@ import 'models/ruta.dart';
 // App
 // ---------------------------------------------------
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await AuthService().loadSession();
   runApp(const MyApp());
 }
 
@@ -43,8 +46,12 @@ class MyApp extends StatelessWidget {
             emergencyContact: '+57 300 123 4567',
           ),
           onBack: () => Navigator.pop(context),
-          onLogout: () {
-            Navigator.popUntil(context, ModalRoute.withName('/'));
+          onLogout: () async {
+            await AuthService().clearSession();
+            if (context.mounted) {
+              // Navigate to login and clear back stack
+              Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+            }
           },
           onUpdateUser: (user) {
             debugPrint('User updated: ${user.name}');

@@ -32,6 +32,7 @@ class Command(BaseCommand):
         # Define all seeders
         seeders = {
             "routes": "seed_routes",
+            "users": "seed_users",
         }
         # Add more seeders here as they are created:
         # "services": "seed_services",

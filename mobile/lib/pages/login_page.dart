@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/auth_service.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -10,32 +11,44 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final TextEditingController emailController = TextEditingController();
   final TextEditingController passwordController = TextEditingController();
+  bool _loading = false;
+
+  @override
+  void dispose() {
+    emailController.dispose();
+    passwordController.dispose();
+    super.dispose();
+  }
 
   void handleLogin() {
+    final email = emailController.text.trim();
+    final password = passwordController.text.trim();
 
+    if (email.isEmpty || password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter email and password')),
+      );
+      return;
+    }
 
-    Navigator.pushNamed(context, '/');
-    // final email = emailController.text.trim();
-    // final password = passwordController.text.trim();
-
-    // if (email.isEmpty || password.isEmpty) {
-    //   ScaffoldMessenger.of(context).showSnackBar(
-    //     const SnackBar(content: Text('Please enter email and password')),
-    //   );
-    //   return;
-    // }
-
-    // // mock login
-    // final user = {
-    //   'id': '1',
-    //   'name': 'Usuario Demo',
-    //   'email': email,
-    //   'nationality': 'Colombia',
-    // };
-
-    // // later you’ll pass user info or navigate to home
-    // debugPrint('Logged in: $user');
-    // Navigator.pushNamed(context, '/welcome');
+    setState(() => _loading = true);
+    AuthService()
+        .login(email, password)
+        .then((data) {
+      final nombre = data['nombre']?.toString() ?? 'Usuario';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Welcome, $nombre')),
+      );
+      // Go to home and replace the login page
+      Navigator.pushReplacementNamed(context, '/');
+    }).catchError((e) {
+      final msg = e is Exception ? e.toString().replaceFirst('Exception: ', '') : 'Login failed';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(msg)),
+      );
+    }).whenComplete(() {
+      if (mounted) setState(() => _loading = false);
+    });
   }
 
   @override
@@ -160,7 +173,7 @@ class _LoginPageState extends State<LoginPage> {
 
                       // login button
                       ElevatedButton(
-                        onPressed: handleLogin,
+                        onPressed: _loading ? null : handleLogin,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.green.shade700,
                           padding: const EdgeInsets.symmetric(vertical: 16),
@@ -168,10 +181,19 @@ class _LoginPageState extends State<LoginPage> {
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-                        child: const Text(
-                          'Login',
-                          style: TextStyle(color: Colors.white, fontSize: 16),
-                        ),
+                        child: _loading
+                            ? const SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  valueColor: AlwaysStoppedAnimation(Colors.white),
+                                ),
+                              )
+                            : const Text(
+                                'Login',
+                                style: TextStyle(color: Colors.white, fontSize: 16),
+                              ),
                       ),
 
                       const SizedBox(height: 16),

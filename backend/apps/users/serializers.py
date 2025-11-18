@@ -82,4 +82,10 @@ class UserUpdateSerializer(serializers.ModelSerializer):
             "last_name",
             "phone",
             "avatar",
+            "email",
+            "consentimiento_informado",
         )
+        extra_kwargs = {
+            "email": {"required": False},
+            "consentimiento_informado": {"required": False},
+        }

@@ -1,12 +1,10 @@
 """
 Views for Routes app - Hiking routes management
 """
-from rest_framework import viewsets, status
-from rest_framework.decorators import action
-from rest_framework.response import Response
-from rest_framework.permissions import AllowAny
-from drf_spectacular.utils import extend_schema, OpenApiResponse, OpenApiExample
-from django.shortcuts import get_object_or_404
+from rest_framework import viewsets # type: ignore
+from rest_framework.response import Response # type: ignore
+from rest_framework.permissions import AllowAny # type: ignore
+from drf_spectacular.utils import extend_schema, OpenApiResponse, OpenApiExample # type: ignore
 from .models import Ruta
 from .serializers import RutaListSerializer, RutaDetailSerializer
 
