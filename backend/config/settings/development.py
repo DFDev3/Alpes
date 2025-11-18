@@ -17,7 +17,7 @@ DATABASES = {
         "NAME": config("DB_NAME", default="alpes_andes_dev"),
         "USER": config("DB_USER", default="root"),
         "PASSWORD": config("DB_PASSWORD", default="root"),
-        "HOST": config("DB_HOST", default="mysql"),
+        "HOST": "localhost",
         "PORT": config("DB_PORT", default="3306"),
         "OPTIONS": {
             "charset": "utf8mb4",

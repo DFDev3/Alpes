@@ -6,15 +6,34 @@ class RutaService {
   final String baseUrl = "http://127.0.0.1:8000/api/v1";
 
   Future<List<Ruta>> fetchRutas() async {
-    final url = Uri.parse('http://127.0.0.1:8000/api/v1/rutas/');
+    final url = Uri.parse('$baseUrl/rutas/');
     final response = await http.get(url);
 
-    if (response.statusCode == 200) {
-      final List<dynamic> rawList = json.decode(response.body);
-
-      return rawList.map((item) => Ruta.fromJson(item)).toList();
-    } else {
+    if (response.statusCode != 200) {
       throw Exception("Failed to load rutas: ${response.statusCode}");
     }
+
+    final dynamic decoded = json.decode(response.body);
+
+    // The API may return:
+    // 1) A list of rutas: [ {..}, {..} ]
+    // 2) A nested list: [ [ {..}, {..} ] ]  (as per provided sample)
+    // 3) A paginated object with results: { count, next, previous, results: [..] }
+    List<dynamic> items;
+    if (decoded is List) {
+      if (decoded.isNotEmpty && decoded.first is List) {
+        items = List<dynamic>.from(decoded.first as List);
+      } else {
+        items = List<dynamic>.from(decoded);
+      }
+    } else if (decoded is Map<String, dynamic> && decoded['results'] is List) {
+      items = List<dynamic>.from(decoded['results'] as List);
+    } else {
+      throw Exception('Unexpected rutas response shape');
+    }
+
+    return items
+        .map((item) => Ruta.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
   }
 }

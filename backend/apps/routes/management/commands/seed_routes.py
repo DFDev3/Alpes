@@ -12,6 +12,19 @@ class Command(BaseCommand):
     help = "Seed initial hiking routes data into the database"
 
     def handle(self, *args, **options):
+        base_url = os.getenv("SEED_MEDIA_BASE_URL", "http://127.0.0.1:8000")
+
+        def normalize_url(url: str) -> str:
+            if not url:
+                return url
+            # If already absolute, return as is
+            if url.startswith("http://") or url.startswith("https://"):
+                return url
+            # Ensure leading slash and join with base_url
+            if not url.startswith("/"):
+                url = f"/{url}"
+            return f"{base_url}{url}"
+
         self.stdout.write(self.style.SUCCESS("\n" + "=" * 50))
         self.stdout.write(self.style.SUCCESS("   SEEDING ROUTES DATA"))
         self.stdout.write(self.style.SUCCESS("=" * 50 + "\n"))
@@ -90,8 +103,10 @@ class Command(BaseCommand):
                 # Create route
                 ruta = Ruta.objects.create(**route_data)
 
-                # Create route images
+                # Create route images (normalize URL to absolute)
                 for imagen_data in imagenes_data:
+                    imagen_data = imagen_data.copy()
+                    imagen_data["imagen_url"] = normalize_url(imagen_data.get("imagen_url", ""))
                     ImagenRuta.objects.create(ruta=ruta, **imagen_data)
 
                 self.stdout.write(
@@ -108,19 +123,30 @@ class Command(BaseCommand):
                     self.style.ERROR(f"✗ Error creating route '{nombre_es}': {str(e)}")
                 )
 
+        # Normalize any existing relative image URLs to absolute
+        updated_images = 0
+        for img in ImagenRuta.objects.all():
+            url = img.imagen_url or ""
+            if not url.startswith("http://") and not url.startswith("https://"):
+                img.imagen_url = normalize_url(url)
+                img.save(update_fields=["imagen_url"])
+                updated_images += 1
+
         self.stdout.write(self.style.SUCCESS("\n" + "=" * 50))
         self.stdout.write(
             self.style.SUCCESS(f"✓ Created: {created_count} | ⚠️  Skipped: {skipped_count}")
         )
+        self.stdout.write(self.style.SUCCESS(f"✓ Updated images to absolute URLs: {updated_images}"))
         self.stdout.write(self.style.SUCCESS("=" * 50 + "\n"))
 
         self.stdout.write(
             self.style.WARNING(
-                "📸 Important: Make sure to add your route images to:\n"
+                "📸 Important: Make sure to place image files at:\n"
                 "   - backend/media/rutas/1/0.jpg (portada/cover)\n"
                 "   - backend/media/rutas/1/1.jpg\n"
                 "   - backend/media/rutas/2/0.jpg (portada/cover)\n"
                 "   - backend/media/rutas/2/1.jpg\n"
+                "   These will be served at http://127.0.0.1:8000/media/... by Django dev server.\n"
             )
         )
 

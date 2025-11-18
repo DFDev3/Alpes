@@ -25,7 +25,7 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Hiking App',
       theme: ThemeData(primarySwatch: Colors.green),
-      initialRoute: '/welcome',
+      initialRoute: '/',
 
       routes: {
         '/welcome': (_) => const WelcomePage(),

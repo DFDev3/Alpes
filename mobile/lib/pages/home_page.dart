@@ -22,8 +22,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<List<Ruta>> _loadRutas() async {
-    final response = await RutaService().fetchRutas();
-    return response.results;
+    return RutaService().fetchRutas();
   }
 
 
