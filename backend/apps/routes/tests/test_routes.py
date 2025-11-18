@@ -23,11 +23,17 @@ def ruta_factory(db):
 @pytest.mark.django_db
 class TestRoutesEndpoints:
     def test_list_routes_public(self, api_client, ruta_factory):
-        ruta = ruta_factory(nombre_i18n={"es": "Ruta prueba"})
-        response = api_client.get("/api/v1/rutas/?lang=es")
+        ruta = ruta_factory(nombre_i18n={"es": "Ruta prueba", "en": "Test Route", "fr": "Route test"})
+        response = api_client.get("/api/v1/rutas/")
         assert response.status_code == status.HTTP_200_OK
         assert response.data
         assert any(item["ruta_id"] == str(ruta.id) for item in response.data)
+        # Verify i18n format
+        route_data = next(item for item in response.data if item["ruta_id"] == str(ruta.id))
+        assert isinstance(route_data["nombre_i18n"], dict)
+        assert "es" in route_data["nombre_i18n"]
+        assert "en" in route_data["nombre_i18n"]
+        assert "fr" in route_data["nombre_i18n"]
 
     def test_route_detail(self, api_client, ruta_factory):
         ruta = ruta_factory(

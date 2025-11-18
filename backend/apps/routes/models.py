@@ -29,6 +29,11 @@ class Ruta(UUIDModelMixin, TimeStampedModelMixin):
     dificultad = models.CharField(
         _("dificultad"), max_length=20, choices=Dificultad.choices
     )
+    dificultad_i18n = models.JSONField(
+        _("dificultad i18n"),
+        default=dict,
+        help_text="JSON with es, en, fr translations for difficulty level",
+    )
     geofence_polygon = models.JSONField(
         _("geofence polygon"),
         null=True,

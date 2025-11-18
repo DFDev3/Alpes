@@ -8,7 +8,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema, OpenApiResponse
+from drf_spectacular.utils import extend_schema, OpenApiResponse, OpenApiExample
 from .models import Servicio
 from .serializers import ServicioSerializer, ServicioSearchSerializer
 
@@ -28,10 +28,98 @@ def haversine_distance(lat1, lon1, lat2, lon2):
     return R * c
 
 
+@extend_schema(
+    tags=["Servicios"],
+    summary="Search Services",
+    description="Search services by type and proximity to a specific location.",
+    parameters=[
+        {
+            "name": "tipo",
+            "in": "query",
+            "description": "Filter services by type",
+            "schema": {
+                "type": "string",
+                "enum": ["POLICIA", "HOSPITAL", "BOMBEROS", "RESTAURANTE", "HOTEL"],
+            },
+        },
+        {
+            "name": "cerca_de_lat",
+            "in": "query",
+            "description": "Latitude for proximity search",
+            "schema": {"type": "number"},
+        },
+        {
+            "name": "cerca_de_lng",
+            "in": "query",
+            "description": "Longitude for proximity search",
+            "schema": {"type": "number"},
+        },
+        {
+            "name": "radio_km",
+            "in": "query",
+            "description": "Search radius in kilometers (default: 5)",
+            "schema": {"type": "number", "default": 5},
+        },
+    ],
+    responses={
+        200: OpenApiResponse(
+            description="Services retrieved successfully with distance",
+            response=ServicioSearchSerializer(many=True),
+            examples=[
+                OpenApiExample(
+                    "Services Search Results with i18n",
+                    value=[
+                        {
+                            "servicio_id": "660f9511-f40c-52e5-b827-557766551112",
+                            "nombre_i18n": {
+                                "es": "Restaurante La Montaña",
+                                "en": "Restaurant La Montaña",
+                                "fr": "Restaurant La Montaña"
+                            },
+                            "tipo_servicio": "RESTAURANTE",
+                            "telefono": "+57 1 3456789",
+                            "enlace_web": "https://restaurantelamontana.com",
+                            "latitud": 6.5445,
+                            "longitud": -73.1245,
+                            "distancia_km": 0.5
+                        },
+                        {
+                            "servicio_id": "660f9511-f40c-52e5-b827-557766551111",
+                            "nombre_i18n": {
+                                "es": "Hotel Los Andes",
+                                "en": "Hotel Los Andes",
+                                "fr": "Hôtel Los Andes"
+                            },
+                            "tipo_servicio": "HOTEL",
+                            "telefono": "+57 1 2345678",
+                            "enlace_web": "https://hotelslosandes.com",
+                            "latitud": 6.5432,
+                            "longitud": -73.1234,
+                            "distancia_km": 2.3
+                        }
+                    ],
+                ),
+            ],
+        ),
+        400: OpenApiResponse(description="Invalid coordinates provided"),
+    },
+)
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def buscar_servicios(request):
-    """GET /api/v1/servicios/buscar - Search services by type and proximity"""
+    """GET /api/v1/servicios/buscar - Search services by type and proximity
+    
+    Search for services near a specific location or by type.
+    Returns services sorted by distance when coordinates are provided.
+    
+    **Query Parameters:**
+    - `tipo`: Filter by service type (POLICIA, HOSPITAL, BOMBEROS, RESTAURANTE, HOTEL) (optional)
+    - `cerca_de_lat`: Latitude for proximity search (optional)
+    - `cerca_de_lng`: Longitude for proximity search (optional)
+    - `radio_km`: Search radius in kilometers (default: 5) (optional)
+    
+    **Authentication:** Not required (public endpoint)
+    """
     tipo = request.query_params.get("tipo")
     cerca_de_lat = request.query_params.get("cerca_de_lat")
     cerca_de_lng = request.query_params.get("cerca_de_lng")
@@ -86,7 +174,7 @@ def buscar_servicios(request):
 
 
 @extend_schema(
-    tags=["Services"],
+    tags=["Servicios"],
     summary="List Services",
     description="Retrieve a list of services. Can be filtered by route and type.",
     parameters=[
@@ -110,6 +198,39 @@ def buscar_servicios(request):
         200: OpenApiResponse(
             description="Services retrieved successfully",
             response=ServicioSerializer(many=True),
+            examples=[
+                OpenApiExample(
+                    "Services List",
+                    value=[
+                        {
+                            "servicio_id": "660f9511-f40c-52e5-b827-557766551111",
+                            "nombre_i18n": {
+                                "es": "Hotel Los Andes",
+                                "en": "Hotel Los Andes",
+                                "fr": "Hôtel Los Andes"
+                            },
+                            "tipo_servicio": "HOTEL",
+                            "telefono": "+57 1 2345678",
+                            "enlace_web": "https://hotelslosandes.com",
+                            "latitud": 6.5432,
+                            "longitud": -73.1234
+                        },
+                        {
+                            "servicio_id": "660f9511-f40c-52e5-b827-557766551112",
+                            "nombre_i18n": {
+                                "es": "Restaurante La Montaña",
+                                "en": "Restaurant La Montaña",
+                                "fr": "Restaurant La Montaña"
+                            },
+                            "tipo_servicio": "RESTAURANTE",
+                            "telefono": "+57 1 3456789",
+                            "enlace_web": "https://restaurantelamontana.com",
+                            "latitud": 6.5445,
+                            "longitud": -73.1245
+                        }
+                    ],
+                ),
+            ],
         ),
     },
 )
@@ -141,13 +262,31 @@ def listar_servicios(request):
 
 
 @extend_schema(
-    tags=["Services"],
+    tags=["Servicios"],
     summary="Get Service Details",
     description="Retrieve detailed information about a specific service.",
     responses={
         200: OpenApiResponse(
             description="Service details retrieved successfully",
             response=ServicioSerializer,
+            examples=[
+                OpenApiExample(
+                    "Service Details with i18n",
+                    value={
+                        "servicio_id": "660f9511-f40c-52e5-b827-557766551111",
+                        "nombre_i18n": {
+                            "es": "Hospital Central de Montaña",
+                            "en": "Central Mountain Hospital",
+                            "fr": "Hôpital Central de Montagne"
+                        },
+                        "tipo_servicio": "HOSPITAL",
+                        "telefono": "+57 1 5555555",
+                        "enlace_web": "https://hospitalcentral.com",
+                        "latitud": 6.5500,
+                        "longitud": -73.1300
+                    },
+                ),
+            ],
         ),
         404: OpenApiResponse(description="Service not found"),
     },

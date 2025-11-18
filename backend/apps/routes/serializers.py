@@ -17,23 +17,19 @@ class RutaListSerializer(serializers.ModelSerializer):
     """Simplified serializer for route list"""
 
     ruta_id = serializers.UUIDField(source="id", read_only=True)
-    nombre = serializers.SerializerMethodField()
     imagen_portada_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Ruta
         fields = [
             "ruta_id",
-            "nombre",
+            "nombre_i18n",
             "dificultad",
+            "dificultad_i18n",
             "distancia_km",
             "duracion_horas",
             "imagen_portada_url",
         ]
-
-    def get_nombre(self, obj):
-        lang = self.context.get("lang", "es")
-        return obj.get_nombre(lang)
 
     def get_imagen_portada_url(self, obj):
         primera_imagen = obj.imagenes.first()
@@ -56,6 +52,7 @@ class RutaDetailSerializer(serializers.ModelSerializer):
             "nombre_i18n",
             "descripcion_i18n",
             "dificultad",
+            "dificultad_i18n",
             "distancia_km",
             "duracion_horas",
             "geofence_polygon",

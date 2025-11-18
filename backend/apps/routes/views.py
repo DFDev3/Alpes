@@ -37,12 +37,6 @@ class RutaViewSet(viewsets.ReadOnlyModelViewSet):
         description="Retrieve a complete list of all available hiking routes with basic information.",
         parameters=[
             {
-                "name": "lang",
-                "in": "query",
-                "description": "Language for route descriptions (es=Spanish, en=English)",
-                "schema": {"type": "string", "enum": ["es", "en"], "default": "es"},
-            },
-            {
                 "name": "search",
                 "in": "query",
                 "description": "Search routes by name",
@@ -65,16 +59,18 @@ class RutaViewSet(viewsets.ReadOnlyModelViewSet):
                         value=[
                             {
                                 "ruta_id": "550e8400-e29b-41d4-a716-446655440000",
-                                "nombre": "Camino Zapatoca - La Fuente",
+                                "nombre_i18n": {"es": "Camino Zapatoca - La Fuente", "en": "Path Zapatoca - La Fuente", "fr": "Chemin Zapatoca - La Fuente"},
                                 "dificultad": "MODERADA",
+                                "dificultad_i18n": {"es": "Moderada", "en": "Moderate", "fr": "Modéré"},
                                 "distancia_km": 20.0,
                                 "duracion_horas": 6.5,
                                 "imagen_portada_url": "/media/rutas/1/0.jpg"
                             },
                             {
                                 "ruta_id": "550e8400-e29b-41d4-a716-446655440001",
-                                "nombre": "Camino La Fuente - Guane",
+                                "nombre_i18n": {"es": "Camino La Fuente - Guane", "en": "Path La Fuente - Guane", "fr": "Chemin La Fuente - Guane"},
                                 "dificultad": "MODERADA",
+                                "dificultad_i18n": {"es": "Moderada", "en": "Moderate", "fr": "Modéré"},
                                 "distancia_km": 13.8,
                                 "duracion_horas": 5.0,
                                 "imagen_portada_url": "/media/rutas/2/0.jpg"
@@ -89,21 +85,18 @@ class RutaViewSet(viewsets.ReadOnlyModelViewSet):
         """List all hiking routes.
         
         Returns a complete list of all hiking routes with:
-        - Route ID and name
+        - Route ID and name (in i18n format with es, en, fr)
         - Difficulty level
         - Duration and distance
-        - Starting point and elevation
         - Route image
         
         **Query Parameters:**
-        - `lang`: Response language (default: es)
         - `search`: Search by route name
         - `dificultad`: Filter by difficulty (facil, moderada, dificil)
         """
         queryset = self.get_queryset()
-        lang = request.query_params.get("lang", "es")
         serializer = self.get_serializer(
-            queryset, many=True, context={"request": request, "lang": lang}
+            queryset, many=True, context={"request": request}
         )
         return Response(serializer.data)
 
@@ -115,6 +108,40 @@ class RutaViewSet(viewsets.ReadOnlyModelViewSet):
             200: OpenApiResponse(
                 description="Route details retrieved successfully",
                 response=RutaDetailSerializer,
+                examples=[
+                    OpenApiExample(
+                        "Route Details with i18n",
+                        value={
+                            "ruta_id": "550e8400-e29b-41d4-a716-446655440000",
+                            "nombre_i18n": {
+                                "es": "Camino Zapatoca - La Fuente",
+                                "en": "Path Zapatoca - La Fuente",
+                                "fr": "Chemin Zapatoca - La Fuente"
+                            },
+                            "descripcion_i18n": {
+                                "es": "Ruta clásica de montaña que conecta Zapatoca con La Fuente. Un recorrido moderado ideal para excursionistas con experiencia.",
+                                "en": "Classic mountain route connecting Zapatoca to La Fuente. A moderate trek ideal for experienced hikers.",
+                                "fr": "Itinéraire classique de montagne reliant Zapatoca à La Fuente. Une randonnée modérée idéale pour les randonneurs expérimentés."
+                            },
+                            "dificultad": "MODERADA",
+                            "dificultad_i18n": {
+                                "es": "Moderada",
+                                "en": "Moderate",
+                                "fr": "Modéré"
+                            },
+                            "distancia_km": 20.0,
+                            "duracion_horas": 6.5,
+                            "geofence_polygon": {"type": "Polygon", "coordinates": [[[-73.5, 6.5], [-73.4, 6.5], [-73.4, 6.6], [-73.5, 6.6], [-73.5, 6.5]]]},
+                            "galeria": [
+                                {"imagen_url": "/media/rutas/1/0.jpg", "orden": 0},
+                                {"imagen_url": "/media/rutas/1/1.jpg", "orden": 1}
+                            ],
+                            "servicios": [],
+                            "conectividad": [],
+                            "alertas_en_ruta": []
+                        },
+                    ),
+                ],
             ),
             404: OpenApiResponse(description="Route not found"),
         },
