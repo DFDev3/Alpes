@@ -44,6 +44,11 @@ class Command(BaseCommand):
                 "distancia_km": 20.0,
                 "duracion_horas": 6.5,
                 "dificultad": "MODERADA",
+                "dificultad_i18n": {
+                    "es": "Moderada",
+                    "en": "Moderate",
+                    "fr": "Modéré",
+                },
                 "imagenes": [
                     {
                         "imagen_url": "/media/rutas/1/0.jpg",
@@ -69,6 +74,11 @@ class Command(BaseCommand):
                 "distancia_km": 13.8,
                 "duracion_horas": 5.0,
                 "dificultad": "MODERADA",
+                "dificultad_i18n": {
+                    "es": "Moderada",
+                    "en": "Moderate",
+                    "fr": "Modéré",
+                },
                 "imagenes": [
                     {
                         "imagen_url": "/media/rutas/2/0.jpg",
