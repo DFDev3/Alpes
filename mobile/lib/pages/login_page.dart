@@ -198,6 +198,29 @@ class _LoginPageState extends State<LoginPage> {
 
                       const SizedBox(height: 16),
 
+                      // continue as guest button
+                      OutlinedButton(
+                        onPressed: () {
+                          Navigator.pushReplacementNamed(context, '/');
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Continuing as guest')),
+                          );
+                        },
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          side: BorderSide(color: Colors.green.shade300),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: const Text(
+                          'Continue Without Login',
+                          style: TextStyle(color: Colors.green, fontSize: 15),
+                        ),
+                      ),
+
+                      const SizedBox(height: 12),
+
                       // register link
                       TextButton(
                         onPressed: () =>
