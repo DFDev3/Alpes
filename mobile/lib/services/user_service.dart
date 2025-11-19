@@ -55,6 +55,7 @@ class UserService {
     String? email,
     String? phone,
     bool? consent,
+    String? avatar,
   }) async {
     final auth = AuthService();
     if (!auth.isLoggedIn) {
@@ -76,6 +77,7 @@ class UserService {
     if (phone != null) body['phone'] = phone;
     if (email != null) body['email'] = email;
     if (consent != null) body['consentimiento_informado'] = consent;
+    if (avatar != null) body['avatar'] = avatar;
 
     final response = await http.patch(
       url,

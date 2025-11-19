@@ -20,6 +20,35 @@ class _RegisterPageState extends State<RegisterPage> {
   String password = '';
   String passwordConfirm = '';
   bool consentimiento = false;
+  String? selectedAvatar;
+
+  static const List<String> avatarOptions = [
+    'avatars/1.png',
+    'avatars/2.png',
+    'avatars/3.png',
+    'avatars/4.png',
+    'avatars/5.png',
+    'avatars/6.png',
+    'avatars/7.png',
+    'avatars/8.png',
+    'avatars/9.png',
+    'avatars/10.png',
+    'avatars/11.png',
+    'avatars/12.png',
+    'avatars/13.png',
+    'avatars/14.png',
+    'avatars/15.png',
+    'avatars/16.png',
+    'avatars/17.png',
+    'avatars/18.png',
+    'avatars/19.png',
+    'avatars/20.png',
+    'avatars/21.png',
+    'avatars/22.png',
+    'avatars/23.png',
+    'avatars/24.png',
+    'avatars/25.png',
+  ];
 
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
@@ -39,6 +68,7 @@ class _RegisterPageState extends State<RegisterPage> {
           passwordConfirm: passwordConfirm,
           phone: phone.isEmpty ? null : phone,
           consentimiento: consentimiento,
+          avatar: selectedAvatar,
         )
         .then((_) {
       if (!mounted) return;
@@ -172,6 +202,73 @@ class _RegisterPageState extends State<RegisterPage> {
                               keyboardType: TextInputType.phone,
                               onChanged: (v) => phone = v,
                             ),
+                            const SizedBox(height: 16),
+
+                            // Avatar picker section
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: const [
+                                    Icon(Icons.face, color: Colors.green, size: 20),
+                                    SizedBox(width: 8),
+                                    Text(
+                                      'Choose your avatar (optional)',
+                                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                Container(
+                                  height: 80,
+                                  child: selectedAvatar == null
+                                      ? Center(
+                                          child: OutlinedButton.icon(
+                                            onPressed: _showAvatarPicker,
+                                            icon: const Icon(Icons.add_photo_alternate, size: 18),
+                                            label: const Text('Select Avatar'),
+                                            style: OutlinedButton.styleFrom(
+                                              foregroundColor: Colors.green,
+                                            ),
+                                          ),
+                                        )
+                                      : Row(
+                                          children: [
+                                            CircleAvatar(
+                                              radius: 35,
+                                              backgroundImage: NetworkImage(
+                                                _buildAvatarUrl(selectedAvatar!),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Column(
+                                                mainAxisAlignment: MainAxisAlignment.center,
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  const Text('Avatar selected',
+                                                      style: TextStyle(fontWeight: FontWeight.w500)),
+                                                  const SizedBox(height: 4),
+                                                  Text(selectedAvatar!.split('/').last,
+                                                      style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                                                ],
+                                              ),
+                                            ),
+                                            IconButton(
+                                              onPressed: _showAvatarPicker,
+                                              icon: const Icon(Icons.edit, size: 20),
+                                              tooltip: 'Change',
+                                            ),
+                                            IconButton(
+                                              onPressed: () => setState(() => selectedAvatar = null),
+                                              icon: const Icon(Icons.close, size: 20),
+                                              tooltip: 'Remove',
+                                            ),
+                                          ],
+                                        ),
+                                ),
+                              ],
+                            ),
                             const SizedBox(height: 12),
 
                             // Consent
@@ -241,6 +338,101 @@ class _RegisterPageState extends State<RegisterPage> {
       suffixIcon: suffix,
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+    );
+  }
+
+  String _buildAvatarUrl(String path) {
+    const baseUrl = 'http://127.0.0.1:8000';
+    return '$baseUrl/media/$path';
+  }
+
+  void _showAvatarPicker() {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          constraints: const BoxConstraints(maxWidth: 500, maxHeight: 600),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Select an Avatar',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: GridView.builder(
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 5,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                  ),
+                  itemCount: avatarOptions.length,
+                  itemBuilder: (context, index) {
+                    final avatarPath = avatarOptions[index];
+                    final isSelected = selectedAvatar == avatarPath;
+                    return GestureDetector(
+                      onTap: () {
+                        setState(() => selectedAvatar = avatarPath);
+                        Navigator.pop(ctx);
+                      },
+                      child: Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: isSelected ? Colors.green : Colors.grey.shade300,
+                            width: isSelected ? 3 : 1,
+                          ),
+                        ),
+                        child: ClipOval(
+                          child: Image.network(
+                            _buildAvatarUrl(avatarPath),
+                            fit: BoxFit.cover,
+                            errorBuilder: (c, e, s) => Container(
+                              color: Colors.grey.shade200,
+                              child: const Icon(Icons.person, color: Colors.grey),
+                            ),
+                            loadingBuilder: (c, child, progress) {
+                              if (progress == null) return child;
+                              return Container(
+                                color: Colors.grey.shade100,
+                                child: Center(
+                                  child: SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      value: progress.expectedTotalBytes != null
+                                          ? progress.cumulativeBytesLoaded /
+                                              progress.expectedTotalBytes!
+                                          : null,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

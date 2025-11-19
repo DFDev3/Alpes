@@ -60,6 +60,7 @@ class AuthService {
     required String passwordConfirm,
     String? phone,
     required bool consentimiento,
+    String? avatar,
   }) async {
     final url = Uri.parse('$baseUrl/auth/register/');
     final body = {
@@ -88,6 +89,19 @@ class AuthService {
         'email': decoded['email'],
       };
       await _persistSession();
+      
+      // Update avatar after registration if provided
+      if (avatar != null && avatar.isNotEmpty) {
+        try {
+          print('Updating avatar path: $avatar');
+          await _updateAvatarPath(avatar);
+          print('Avatar updated successfully');
+        } catch (e) {
+          // Continue even if avatar update fails
+          print('Avatar update failed: $e');
+        }
+      }
+      
       return decoded;
     }
     String message = 'Registration failed';
@@ -138,5 +152,25 @@ class AuthService {
       await prefs.remove('auth_refresh_token');
       await prefs.remove('auth_user');
     } catch (_) {}
+  }
+
+  Future<void> _updateAvatarPath(String avatarPath) async {
+    if (!isLoggedIn) return;
+    final url = Uri.parse('$baseUrl/users/update_profile/');
+    final response = await http.patch(
+      url,
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: json.encode({'avatar': avatarPath}),
+    );
+    if (response.statusCode == 200) {
+      final decoded = json.decode(response.body);
+      if (decoded is Map<String, dynamic> && decoded['avatar'] != null) {
+        currentUser?['avatar'] = decoded['avatar'];
+      }
+    }
   }
 }

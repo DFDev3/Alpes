@@ -74,6 +74,8 @@ class UserCreateSerializer(serializers.ModelSerializer):
 
 class UserUpdateSerializer(serializers.ModelSerializer):
     """Serializer for updating user profile"""
+    
+    avatar = serializers.CharField(required=False, allow_blank=True, allow_null=True)
 
     class Meta:
         model = User
@@ -89,3 +91,16 @@ class UserUpdateSerializer(serializers.ModelSerializer):
             "email": {"required": False},
             "consentimiento_informado": {"required": False},
         }
+    
+    def update(self, instance, validated_data):
+        # Handle avatar as a string path instead of file upload
+        avatar_path = validated_data.pop('avatar', None)
+        if avatar_path is not None:
+            instance.avatar = avatar_path
+        
+        # Update other fields normally
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        
+        instance.save()
+        return instance

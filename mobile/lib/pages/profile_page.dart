@@ -58,6 +58,34 @@ class _ProfilePageState extends State<ProfilePage> {
   String _editPhone = '';
   bool _editConsent = false;
 
+  static const List<String> avatarOptions = [
+    'avatars/1.png',
+    'avatars/2.png',
+    'avatars/3.png',
+    'avatars/4.png',
+    'avatars/5.png',
+    'avatars/6.png',
+    'avatars/7.png',
+    'avatars/8.png',
+    'avatars/9.png',
+    'avatars/10.png',
+    'avatars/11.png',
+    'avatars/12.png',
+    'avatars/13.png',
+    'avatars/14.png',
+    'avatars/15.png',
+    'avatars/16.png',
+    'avatars/17.png',
+    'avatars/18.png',
+    'avatars/19.png',
+    'avatars/20.png',
+    'avatars/21.png',
+    'avatars/22.png',
+    'avatars/23.png',
+    'avatars/24.png',
+    'avatars/25.png',
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -79,12 +107,15 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  String? _editAvatar;
+
   void _beginEdit() {
     setState(() {
       _editName = baseUser.name;
       _editEmail = baseUser.email;
       _editPhone = baseUser.phone ?? '';
       _editConsent = baseUser.consent == true;
+      _editAvatar = baseUser.avatar;
       isEditing = true;
     });
   }
@@ -96,6 +127,7 @@ class _ProfilePageState extends State<ProfilePage> {
       _editEmail = '';
       _editPhone = '';
       _editConsent = baseUser.consent == true;
+      _editAvatar = null;
     });
   }
 
@@ -107,6 +139,7 @@ class _ProfilePageState extends State<ProfilePage> {
           email: _editEmail,
           phone: _editPhone,
           consent: _editConsent,
+          avatar: _editAvatar,
         )
         .then((data) {
       if (!mounted) return;
@@ -116,6 +149,7 @@ class _ProfilePageState extends State<ProfilePage> {
         baseUser.consent = data['consentimiento_informado'] is bool
             ? data['consentimiento_informado']
             : baseUser.consent;
+        baseUser.avatar = data['avatar']?.toString() ?? baseUser.avatar;
         isEditing = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(
@@ -194,21 +228,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       padding: const EdgeInsets.all(24),
                       child: Column(
                         children: [
-                          if (baseUser.avatar != null && baseUser.avatar!.isNotEmpty)
-                            CircleAvatar(
-                              radius: 45,
-                              backgroundImage: NetworkImage(baseUser.avatar!),
-                            )
-                          else
-                            CircleAvatar(
-                              radius: 45,
-                              backgroundColor: Colors.green.shade600,
-                              child: Text(
-                                _getInitials(baseUser.name),
-                                style: const TextStyle(
-                                    fontSize: 28, color: Colors.white),
-                              ),
-                            ),
+                          _avatarWidget(),
                           const SizedBox(height: 12),
                           Text(baseUser.name,
                               style: const TextStyle(
@@ -321,18 +341,57 @@ class _ProfilePageState extends State<ProfilePage> {
                             ),
                             Padding(
                               padding: const EdgeInsets.only(bottom: 12),
-                              child: Row(
-                                children: const [
-                                  Icon(Icons.image,
-                                      color: Colors.green, size: 18),
-                                  SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      'Avatar update requires file upload (not implemented)',
-                                      style: TextStyle(
-                                          fontStyle: FontStyle.italic,
-                                          color: Colors.black54),
-                                    ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: const [
+                                      Icon(Icons.image,
+                                          color: Colors.green, size: 18),
+                                      SizedBox(width: 8),
+                                      Text('Avatar',
+                                          style: TextStyle(
+                                              fontWeight: FontWeight.w600)),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    children: [
+                                      if (_editAvatar != null && _editAvatar!.isNotEmpty)
+                                        CircleAvatar(
+                                          radius: 30,
+                                          backgroundImage: NetworkImage(
+                                            _resolveAvatarUrl(_editAvatar!)!,
+                                          ),
+                                        )
+                                      else
+                                        CircleAvatar(
+                                          radius: 30,
+                                          backgroundColor: Colors.green.shade600,
+                                          child: Text(
+                                            _getInitials(baseUser.name),
+                                            style: const TextStyle(
+                                                fontSize: 18, color: Colors.white),
+                                          ),
+                                        ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: OutlinedButton.icon(
+                                          onPressed: _showAvatarPicker,
+                                          icon: const Icon(Icons.edit, size: 16),
+                                          label: const Text('Change Avatar'),
+                                          style: OutlinedButton.styleFrom(
+                                            foregroundColor: Colors.green,
+                                          ),
+                                        ),
+                                      ),
+                                      if (_editAvatar != null && _editAvatar!.isNotEmpty)
+                                        IconButton(
+                                          onPressed: () => setState(() => _editAvatar = null),
+                                          icon: const Icon(Icons.close, size: 20),
+                                          tooltip: 'Remove',
+                                        ),
+                                    ],
                                   ),
                                 ],
                               ),
@@ -521,6 +580,200 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  String? _resolveAvatarUrl(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    final trimmed = raw.trim();
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return trimmed;
+    }
+    // Django ImageField returns relative path from MEDIA_ROOT
+    // Examples: "avatars/avatar_cropped.png" or "/media/avatars/avatar_cropped.png"
+    final base = AuthService().baseUrl.split('/api').first; // http://127.0.0.1:8000
+    
+    // If already starts with /media/, just prepend base
+    if (trimmed.startsWith('/media/')) {
+      return base + trimmed;
+    }
+    
+    // If starts with /, prepend base
+    if (trimmed.startsWith('/')) {
+      return base + trimmed;
+    }
+    
+    // Otherwise, it's a relative path from MEDIA_ROOT (e.g., "avatars/avatar_cropped.png")
+    // Prepend /media/
+    return '$base/media/$trimmed';
+  }
+
+  Widget _avatarWidget() {
+    final url = _resolveAvatarUrl(baseUser.avatar);
+    if (url == null) {
+      return CircleAvatar(
+        radius: 45,
+        backgroundColor: Colors.green.shade600,
+        child: Text(
+          _getInitials(baseUser.name),
+          style: const TextStyle(fontSize: 28, color: Colors.white),
+        ),
+      );
+    }
+    return GestureDetector(
+      onTap: () => _showFullImage(url),
+      child: Hero(
+        tag: 'profile-avatar-hero',
+        child: CircleAvatar(
+          radius: 45,
+          backgroundColor: Colors.grey.shade200,
+          child: ClipOval(
+            child: Image.network(
+              url,
+              width: 90,
+              height: 90,
+              fit: BoxFit.cover,
+              loadingBuilder: (context, child, progress) {
+                if (progress == null) return child;
+                return SizedBox(
+                  width: 90,
+                  height: 90,
+                  child: Center(
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      value: progress.expectedTotalBytes != null
+                          ? progress.cumulativeBytesLoaded /
+                              progress.expectedTotalBytes!
+                          : null,
+                    ),
+                  ),
+                );
+              },
+              errorBuilder: (context, error, stack) => Container(
+                color: Colors.green.shade600,
+                alignment: Alignment.center,
+                child: Text(
+                  _getInitials(baseUser.name),
+                  style: const TextStyle(fontSize: 28, color: Colors.white),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showFullImage(String url) {
+    showDialog(
+      context: context,
+      builder: (ctx) => GestureDetector(
+        onTap: () => Navigator.pop(ctx),
+        child: Container(
+          color: Colors.black.withOpacity(0.85),
+          alignment: Alignment.center,
+          child: Hero(
+            tag: 'profile-avatar-hero',
+            child: InteractiveViewer(
+              child: Image.network(
+                url,
+                fit: BoxFit.contain,
+                errorBuilder: (c, e, s) => const Icon(Icons.broken_image, color: Colors.white, size: 64),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showAvatarPicker() {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          constraints: const BoxConstraints(maxWidth: 500, maxHeight: 600),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Select an Avatar',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: GridView.builder(
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 5,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                  ),
+                  itemCount: avatarOptions.length,
+                  itemBuilder: (context, index) {
+                    final avatarPath = avatarOptions[index];
+                    final isSelected = _editAvatar == avatarPath;
+                    return GestureDetector(
+                      onTap: () {
+                        setState(() => _editAvatar = avatarPath);
+                        Navigator.pop(ctx);
+                      },
+                      child: Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: isSelected ? Colors.green : Colors.grey.shade300,
+                            width: isSelected ? 3 : 1,
+                          ),
+                        ),
+                        child: ClipOval(
+                          child: Image.network(
+                            _resolveAvatarUrl(avatarPath)!,
+                            fit: BoxFit.cover,
+                            errorBuilder: (c, e, s) => Container(
+                              color: Colors.grey.shade200,
+                              child: const Icon(Icons.person, color: Colors.grey),
+                            ),
+                            loadingBuilder: (c, child, progress) {
+                              if (progress == null) return child;
+                              return Container(
+                                color: Colors.grey.shade100,
+                                child: Center(
+                                  child: SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      value: progress.expectedTotalBytes != null
+                                          ? progress.cumulativeBytesLoaded /
+                                              progress.expectedTotalBytes!
+                                          : null,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

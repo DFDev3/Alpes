@@ -25,7 +25,7 @@ class Command(BaseCommand):
                 "first_name": "Super",
                 "last_name": "Admin",
                 "phone": "+57 300 000 0000",
-                "avatar": "avatars/admin.jpg",
+                "avatar": "avatars/avatar_cropped.png",
                 "is_active": True,
                 "is_staff": True,
                 "is_superuser": True,
