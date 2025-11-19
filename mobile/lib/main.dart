@@ -28,7 +28,7 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Hiking App',
       theme: ThemeData(primarySwatch: Colors.green),
-      initialRoute: '/',
+      initialRoute: '/welcome',
 
       routes: {
         '/welcome': (_) => const WelcomePage(),
@@ -37,26 +37,38 @@ class MyApp extends StatelessWidget {
         '/login': (_) => const LoginPage(),
         '/register': (_) => const RegisterPage(),
 
-        '/profile': (context) => ProfilePage(
-          user: UserProfile(
-            id: '1',
-            name: 'John Doe',
-            email: 'john@example.com',
-            nationality: 'Colombia',
-            emergencyContact: '+57 300 123 4567',
-          ),
-          onBack: () => Navigator.pop(context),
-          onLogout: () async {
-            await AuthService().clearSession();
-            if (context.mounted) {
-              // Navigate to login and clear back stack
+        '/profile': (context) {
+          if (!AuthService().isLoggedIn) {
+            // Strict redirect to login if not authenticated
+            Future.microtask(() {
+              if (!context.mounted) return;
               Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
-            }
-          },
-          onUpdateUser: (user) {
-            debugPrint('User updated: ${user.name}');
-          },
-        ),
+            });
+            return const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            );
+          }
+          final cu = AuthService().currentUser;
+          return ProfilePage(
+            user: UserProfile(
+              id: cu?['user_id']?.toString() ?? 'NA',
+              name: cu?['nombre']?.toString() ?? 'User',
+              email: cu?['email']?.toString() ?? 'unknown@example.com',
+              nationality: 'N/A',
+              emergencyContact: null,
+            ),
+            onBack: () => Navigator.pop(context),
+            onLogout: () async {
+              await AuthService().clearSession();
+              if (context.mounted) {
+                Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
+              }
+            },
+            onUpdateUser: (user) {
+              debugPrint('User updated: ${user.name}');
+            },
+          );
+        },
       },
       onGenerateRoute: (settings) {
         final name = settings.name ?? '';
