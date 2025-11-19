@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/ruta.dart';
 import '../services/ruta_service.dart';
+import 'map_page.dart';
 
 
 
@@ -47,8 +48,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _openGeneralMap() {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('General map opened')));
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const MapPage()),
+    );
   }
 
   void _openServices() {
