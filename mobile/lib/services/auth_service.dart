@@ -154,6 +154,41 @@ class AuthService {
     } catch (_) {}
   }
 
+  Future<bool> refreshAccessToken() async {
+    if (refreshToken == null || refreshToken!.isEmpty) {
+      return false;
+    }
+
+    try {
+      final url = Uri.parse('$baseUrl/auth/refresh/');
+      final response = await http.post(
+        url,
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: json.encode({
+          'refresh_token': refreshToken,
+        }),
+      );
+
+      final decoded = json.decode(response.body);
+      if (response.statusCode == 200 && decoded is Map<String, dynamic>) {
+        token = decoded['token'] as String?;
+        // Some APIs also return a new refresh token
+        if (decoded['refresh_token'] != null) {
+          refreshToken = decoded['refresh_token'] as String?;
+        }
+        await _persistSession();
+        return true;
+      }
+      return false;
+    } catch (e) {
+      print('Token refresh failed: $e');
+      return false;
+    }
+  }
+
   Future<void> _updateAvatarPath(String avatarPath) async {
     if (!isLoggedIn) return;
     final url = Uri.parse('$baseUrl/users/update_profile/');

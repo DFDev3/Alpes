@@ -10,11 +10,16 @@ from apps.users.models import User
 
 class TipoAlerta(models.TextChoices):
     """Alert types"""
-    QUEJA = "QUEJA", _("Queja")
-    OBSTACULO = "OBSTACULO", _("Obstáculo")
-    INCIDENTE = "INCIDENTE", _("Incidente")
-    NOTICIA = "NOTICIA", _("Noticia")
-    FELICITACION = "FELICITACION", _("Felicitación")
+    NATURAL_HAZARD = "NATURAL_HAZARD", _("Natural Hazard")
+    OBSTACLE = "OBSTACLE", _("Obstacle")
+    FALLEN_TREE = "FALLEN_TREE", _("Fallen Tree")
+    PATH_NOT_CLEAR = "PATH_NOT_CLEAR", _("Path Not Clear")
+    ANIMAL_HAZARD = "ANIMAL_HAZARD", _("Animal Hazard")
+    LANDSLIDE = "LANDSLIDE", _("Landslide")
+    FLOODING = "FLOODING", _("Flooding")
+    BRIDGE_DAMAGED = "BRIDGE_DAMAGED", _("Bridge Damaged")
+    SIGNAGE_MISSING = "SIGNAGE_MISSING", _("Signage Missing")
+    OTHER = "OTHER", _("Other")
 
 
 class EstadoAlerta(models.TextChoices):

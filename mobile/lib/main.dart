@@ -7,6 +7,10 @@ import 'pages/data_consent_page.dart';
 import 'pages/register_page.dart';
 import 'pages/profile_page.dart';
 import 'pages/track_page.dart';
+import 'pages/report_page.dart';
+import 'pages/review_page.dart';
+import 'pages/reports_list_page.dart';
+import 'pages/reviews_list_page.dart';
 import 'models/ruta.dart';
 
 // ---------------------------------------------------
@@ -36,6 +40,22 @@ class MyApp extends StatelessWidget {
         '/': (_) => const HomePage(),
         '/login': (_) => const LoginPage(),
         '/register': (_) => const RegisterPage(),
+
+        '/reports_list': (context) {
+          final args = ModalRoute.of(context)!.settings.arguments as Map<String, dynamic>;
+          return ReportsListPage(
+            routeId: args['routeId'] as String,
+            routeName: args['routeName'] as String,
+          );
+        },
+
+        '/reviews_list': (context) {
+          final args = ModalRoute.of(context)!.settings.arguments as Map<String, dynamic>;
+          return ReviewsListPage(
+            routeId: args['routeId'] as String,
+            routeName: args['routeName'] as String,
+          );
+        },
 
         '/profile': (context) {
           if (!AuthService().isLoggedIn) {
@@ -93,13 +113,21 @@ class MyApp extends StatelessWidget {
               language: args.language,
               ruta: args.ruta,
               onBack: () => Navigator.pop(context),
-              onReportAlert: () {
-                ScaffoldMessenger.of(context)
-                    .showSnackBar(const SnackBar(content: Text('Alert reported')));
+              onReportAlert: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => ReportPage(ruta: args.ruta),
+                  ),
+                );
               },
-              onLeaveExperience: () {
-                ScaffoldMessenger.of(context)
-                    .showSnackBar(const SnackBar(content: Text('Experience saved')));
+              onLeaveExperience: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => ReviewPage(ruta: args.ruta),
+                  ),
+                );
               },
             ),
           );
