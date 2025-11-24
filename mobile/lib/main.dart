@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'services/auth_service.dart';
-import 'pages/home_page.dart';
+import 'pages/map_page.dart';
 import 'pages/login_page.dart';
 import 'pages/welcome_page.dart';
 import 'pages/data_consent_page.dart';
@@ -11,6 +11,7 @@ import 'pages/report_page.dart';
 import 'pages/review_page.dart';
 import 'pages/reports_list_page.dart';
 import 'pages/reviews_list_page.dart';
+import 'pages/service_directory.dart';
 import 'models/ruta.dart';
 
 // ---------------------------------------------------
@@ -37,9 +38,10 @@ class MyApp extends StatelessWidget {
       routes: {
         '/welcome': (_) => const WelcomePage(),
         '/data': (_) => const DataConsentPage(),
-        '/': (_) => const HomePage(),
+        '/': (_) => const MapPage(),
         '/login': (_) => const LoginPage(),
         '/register': (_) => const RegisterPage(),
+        '/contact': (_) => const ContactPage(),
 
         '/reports_list': (context) {
           final args = ModalRoute.of(context)!.settings.arguments as Map<String, dynamic>;

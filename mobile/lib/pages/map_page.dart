@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
-import 'dart:math';
+import '../models/ruta.dart';
+import '../services/ruta_service.dart';
+import '../services/kmz_service.dart';
+import '../widgets/app_drawer.dart';
 
 class MapPage extends StatefulWidget {
   const MapPage({super.key});
@@ -12,186 +15,298 @@ class MapPage extends StatefulWidget {
 
 class _MapPageState extends State<MapPage> {
   final MapController _mapController = MapController();
-  double _currentZoom = 14.0;
+  final PageController _carouselController = PageController(viewportFraction: 0.85);
+  final TextEditingController _searchController = TextEditingController();
+  
+  List<Ruta> _rutas = [];
+  List<Ruta> _filteredRutas = [];
+  bool _loading = true;
+  int _selectedRouteIndex = 0;
+  String _searchQuery = '';
 
-  // Toggle states
-  bool _showTiendas = true;
-  bool _showObstaculos = true;
-  bool _showZonasInteres = true;
-  bool _showMapaCalor = false;
+  // KMZ Trail data
+  final KmzService _kmzService = KmzService();
+  List<Trail> _kmzTrails = [];
+  List<PointOfInterest> _kmzPois = [];
+  bool _showTrailPaths = true;
+  int? _selectedTrailIndex;
 
-  // Datos dummy - Tiendas
-  final List<MapPoint> _tiendas = [
+  // Toggle states for layers
+  bool _showStores = true;
+  bool _showAlerts = true;
+  bool _showPOIs = true;
+
+  // Dummy data - Stores
+  final List<MapPoint> _stores = [
     MapPoint(
       latLng: const LatLng(-33.4372, -70.6506),
-      nombre: 'Tienda Central',
-      tipo: 'store',
+      name: 'Mountain Store',
+      type: 'store',
     ),
     MapPoint(
       latLng: const LatLng(-33.4400, -70.6550),
-      nombre: 'Ferretería Norte',
-      tipo: 'store',
+      name: 'Outdoor Gear',
+      type: 'store',
     ),
     MapPoint(
       latLng: const LatLng(-33.4350, -70.6450),
-      nombre: 'Almacén Sur',
-      tipo: 'store',
+      name: 'Trail Supply',
+      type: 'store',
     ),
   ];
 
-  // Datos dummy - Obstáculos/Reportes
-  final List<MapPoint> _obstaculos = [
+  // Dummy data - Alerts
+  final List<MapPoint> _alerts = [
     MapPoint(
       latLng: const LatLng(-33.4380, -70.6520),
-      nombre: 'Árbol caído',
-      tipo: 'obstacle',
+      name: 'Fallen Tree',
+      type: 'alert',
     ),
     MapPoint(
       latLng: const LatLng(-33.4390, -70.6490),
-      nombre: 'Camino bloqueado',
-      tipo: 'obstacle',
+      name: 'Blocked Path',
+      type: 'alert',
     ),
   ];
 
-  // Datos dummy - Zonas de interés (polígonos)
-  final List<ZonaInteres> _zonasInteres = [
-    ZonaInteres(
-      nombre: 'Zona de camping',
-      puntos: [
-        const LatLng(-33.4360, -70.6500),
-        const LatLng(-33.4360, -70.6480),
-        const LatLng(-33.4380, -70.6480),
-        const LatLng(-33.4380, -70.6500),
-      ],
-      color: Colors.green,
+  // Dummy data - Points of Interest
+  final List<MapPoint> _pois = [
+    MapPoint(
+      latLng: const LatLng(-33.4360, -70.6500),
+      name: 'Viewpoint',
+      type: 'poi',
     ),
-    ZonaInteres(
-      nombre: 'Área restringida',
-      puntos: [
-        const LatLng(-33.4320, -70.6530),
-        const LatLng(-33.4320, -70.6510),
-        const LatLng(-33.4340, -70.6510),
-        const LatLng(-33.4340, -70.6530),
-      ],
-      color: Colors.red,
+    MapPoint(
+      latLng: const LatLng(-33.4340, -70.6520),
+      name: 'Rest Area',
+      type: 'poi',
     ),
   ];
 
-  // Datos dummy - Mapa de calor (puntos de conexión)
-  final List<HeatPoint> _heatPoints = [
-    HeatPoint(latLng: const LatLng(-33.4372, -70.6506), intensity: 0.9),
-    HeatPoint(latLng: const LatLng(-33.4375, -70.6510), intensity: 0.8),
-    HeatPoint(latLng: const LatLng(-33.4370, -70.6500), intensity: 0.7),
-    HeatPoint(latLng: const LatLng(-33.4390, -70.6530), intensity: 0.6),
-    HeatPoint(latLng: const LatLng(-33.4350, -70.6470), intensity: 0.5),
-    HeatPoint(latLng: const LatLng(-33.4360, -70.6490), intensity: 0.4),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _loadRoutes();
+    // Load KMZ asynchronously without blocking
+    Future.microtask(() => _loadKmzData());
+  }
 
-  // Helper para escalar marcadores
-  double _getScaledSize(double baseSize) {
-    // Escala baseada en zoom 14.0
-    // Si zoom aumenta en 1, el tamaño se duplica
-    return baseSize * pow(2, _currentZoom - 14.0);
+  @override
+  void dispose() {
+    _carouselController.dispose();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadRoutes() async {
+    try {
+      final routes = await RutaService().fetchRutas();
+      setState(() {
+        _rutas = routes;
+        _filteredRutas = routes;
+        _loading = false;
+      });
+    } catch (e) {
+      setState(() {
+        _loading = false;
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to load routes: $e')),
+        );
+      }
+    }
+  }
+
+  void _filterRoutes(String query) {
+    setState(() {
+      _searchQuery = query;
+      if (query.isEmpty) {
+        _filteredRutas = _rutas;
+      } else {
+        _filteredRutas = _rutas.where((ruta) {
+          return ruta.nombre.toLowerCase().contains(query.toLowerCase()) ||
+                 ruta.dificultad.toLowerCase().contains(query.toLowerCase());
+        }).toList();
+      }
+      _selectedRouteIndex = 0;
+    });
+  }
+
+  Future<void> _loadKmzData() async {
+    try {
+      final data = await _kmzService.parseKmzFromAssets(
+        'assets/trails/Track_Senderos.kmz'
+      );
+      
+      setState(() {
+        _kmzTrails = data.trails;
+        _kmzPois = data.pois;
+      });
+      
+      debugPrint('✅ Loaded ${_kmzTrails.length} trails and ${_kmzPois.length} POIs from KMZ');
+      
+      // Debug: Print each trail info
+      for (int i = 0; i < _kmzTrails.length; i++) {
+        final trail = _kmzTrails[i];
+        debugPrint('Trail $i: ${trail.name} - ${trail.coordinates.length} points');
+      }
+      
+      // Auto-center on first trail if available
+      if (_kmzTrails.isNotEmpty && _kmzTrails.first.coordinates.isNotEmpty) {
+        _mapController.move(_kmzTrails.first.center, 13.0);
+      }
+    } catch (e) {
+      debugPrint('⚠️  Error loading KMZ: $e');
+      // Continue without KMZ data - app still works
+    }
+  }
+
+  Color _getTrailColor(Trail trail, {bool isSelected = false}) {
+    if (isSelected) return const Color(0xFF10B981);
+    
+    final desc = trail.description.toLowerCase();
+    final name = trail.name.toLowerCase();
+    
+    if (desc.contains('easy') || desc.contains('fácil') || desc.contains('facil') ||
+        name.contains('easy') || name.contains('fácil') || name.contains('facil')) {
+      return Colors.green;
+    } else if (desc.contains('moderate') || desc.contains('moderado') ||
+               name.contains('moderate') || name.contains('moderado')) {
+      return Colors.orange;
+    } else if (desc.contains('hard') || desc.contains('difícil') || desc.contains('dificil') ||
+               name.contains('hard') || name.contains('difícil') || name.contains('dificil')) {
+      return Colors.red;
+    }
+    return const Color.fromARGB(255, 116, 56, 22); // 
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Mapa General'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.layers),
-            onPressed: _showLayerMenu,
-          ),
-        ],
-      ),
-      body: Stack(
-        children: [
-          FlutterMap(
+      drawer: const AppDrawer(currentRoute: '/'),
+      body: Builder(
+        builder: (context) => Stack(
+          children: [
+            // Map
+            FlutterMap(
             mapController: _mapController,
             options: MapOptions(
-              initialCenter: const LatLng(-33.4372, -70.6506),
-              initialZoom: 14.0,
-              onPositionChanged: (camera, hasGesture) {
-                setState(() {
-                  _currentZoom = camera.zoom;
-                });
-              },
+              initialCenter: const LatLng(6.732396, -73.096216),
+              initialZoom: 13.0,
+              minZoom: 3.0,
+              maxZoom: 18.0,
             ),
             children: [
               TileLayer(
                 urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                 userAgentPackageName: 'com.example.alpes',
               ),
-              
-              // Capa de Zonas de Interés (Polígonos)
-              if (_showZonasInteres)
-                PolygonLayer(
-                  polygons: _zonasInteres
-                      .map<Polygon>((zona) => Polygon(
-                            points: zona.puntos,
-                            color: zona.color.withOpacity(0.3),
-                            borderColor: zona.color,
-                            borderStrokeWidth: 2,
-                          ))
-                      .toList(),
+
+              // KMZ Trail Polylines
+              if (_showTrailPaths && _kmzTrails.isNotEmpty)
+                PolylineLayer(
+                  polylines: _kmzTrails.asMap().entries.map((entry) {
+                    final index = entry.key;
+                    final trail = entry.value;
+                    final isSelected = index == _selectedTrailIndex;
+                    
+                    return Polyline(
+                      points: trail.coordinates,
+                      strokeWidth: isSelected ? 5.0 : 3.5,
+                      color: _getTrailColor(trail, isSelected: isSelected),
+                      borderStrokeWidth: isSelected ? 2.0 : 1.0,
+                      borderColor: Colors.white,
+                    );
+                  }).toList(),
                 ),
 
-              // Capa de Mapa de Calor (simulado con círculos)
-              if (_showMapaCalor)
-                CircleLayer(
-                  circles: _heatPoints
-                      .map((point) => CircleMarker(
-                            point: point.latLng,
-                            radius: _getScaledSize(50 * point.intensity),
-                            color: Colors.blue.withOpacity(point.intensity * 0.5),
-                            borderColor: Colors.blue.withOpacity(point.intensity * 0.8),
-                            borderStrokeWidth: 2,
-                          ))
-                      .toList(),
-                ),
-
-              // Capa de Marcadores (Tiendas y Obstáculos)
+              // Markers Layer
               MarkerLayer(
                 markers: [
-                  // Tiendas
-                  if (_showTiendas)
-                    ..._tiendas.map((tienda) {
-                      final size = _getScaledSize(40);
-                      return Marker(
-                          point: tienda.latLng,
-                          width: size,
-                          height: size,
+                  // Stores
+                  if (_showStores)
+                    ..._stores.map((store) => Marker(
+                          point: store.latLng,
+                          width: 40,
+                          height: 40,
                           child: GestureDetector(
-                            onTap: () => _showPointInfo(tienda),
-                            child: Icon(
-                              Icons.store,
-                              color: Colors.blue,
-                              size: size, // Icono también escala
+                            onTap: () => _showPointInfo(store),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.2),
+                                    blurRadius: 4,
+                                  ),
+                                ],
+                              ),
+                              child: const Icon(
+                                Icons.shopping_bag_outlined,
+                                color: Color(0xFF3B82F6),
+                                size: 20,
+                              ),
                             ),
                           ),
-                        );
-                    }),
-                  
-                  // Obstáculos
-                  if (_showObstaculos)
-                    ..._obstaculos.map((obstaculo) {
-                      final size = _getScaledSize(40);
-                      return Marker(
-                          point: obstaculo.latLng,
-                          width: size,
-                          height: size,
+                        )),
+
+                  // Alerts
+                  if (_showAlerts)
+                    ..._alerts.map((alert) => Marker(
+                          point: alert.latLng,
+                          width: 40,
+                          height: 40,
                           child: GestureDetector(
-                            onTap: () => _showPointInfo(obstaculo),
-                            child: Icon(
-                              Icons.warning,
-                              color: Colors.orange,
-                              size: size, // Icono también escala
+                            onTap: () => _showPointInfo(alert),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.2),
+                                    blurRadius: 4,
+                                  ),
+                                ],
+                              ),
+                              child: const Icon(
+                                Icons.warning_amber_outlined,
+                                color: Color(0xFFF59E0B),
+                                size: 20,
+                              ),
                             ),
                           ),
-                        );
-                    }),
+                        )),
+
+                  // POIs
+                  if (_showPOIs)
+                    ..._pois.map((poi) => Marker(
+                          point: poi.latLng,
+                          width: 40,
+                          height: 40,
+                          child: GestureDetector(
+                            onTap: () => _showPointInfo(poi),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withOpacity(0.2),
+                                    blurRadius: 4,
+                                  ),
+                                ],
+                              ),
+                              child: const Icon(
+                                Icons.location_on_outlined,
+                                color: Color(0xFF10B981),
+                                size: 20,
+                              ),
+                            ),
+                          ),
+                        )),
                 ],
               ),
 
@@ -206,20 +321,134 @@ class _MapPageState extends State<MapPage> {
             ],
           ),
 
-          // Panel de toggles flotante
+          // Top layer toggle
           Positioned(
-            top: 16,
+            top: 48,
             right: 16,
-            child: _buildTogglePanel(),
+            child: _buildLayerToggle(),
+          ),
+
+          // Trail paths toggle
+          Positioned(
+            top: 200,
+            right: 16,
+            child: _buildTrailToggle(),
+          ),
+
+          // App branding
+          Positioned(
+            top: 8,
+            left: 16,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.white.withOpacity(0.95),
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.1),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.menu, color: Color(0xFF10B981)),
+                    onPressed: () {
+                      Scaffold.of(context).openDrawer();
+                    },
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF10B981),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(
+                      Icons.terrain,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Text(
+                    'Alpes',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF10B981),
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // Search bar
+          Positioned(
+            top: 62,
+            left: 16,
+            right: 80,
+            child: Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.1),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: TextField(
+                controller: _searchController,
+                decoration: InputDecoration(
+                  hintText: 'Search trails...',
+                  hintStyle: TextStyle(color: Colors.grey.shade400),
+                  prefixIcon: Icon(Icons.search, color: Colors.grey.shade600),
+                  suffixIcon: _searchQuery.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear, size: 20),
+                          onPressed: () {
+                            _searchController.clear();
+                            _filterRoutes('');
+                          },
+                        )
+                      : null,
+                  border: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
+                ),
+                onChanged: _filterRoutes,
+              ),
+            ),
+          ),
+
+          // Bottom carousel
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: _buildRouteCarousel(),
           ),
         ],
+      ),
       ),
     );
   }
 
-  Widget _buildTogglePanel() {
+  Widget _buildLayerToggle() {
     return Container(
-      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
@@ -233,177 +462,505 @@ class _MapPageState extends State<MapPage> {
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Capas',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 16,
-            ),
+          _buildLayerButton(
+            Icons.shopping_bag_outlined,
+            const Color(0xFF3B82F6),
+            _showStores,
+            () => setState(() => _showStores = !_showStores),
           ),
-          const SizedBox(height: 8),
-          _buildToggleItem(
-            'Tiendas',
-            Icons.store,
-            Colors.blue,
-            _showTiendas,
-            (value) => setState(() => _showTiendas = value),
+          const Divider(height: 1),
+          _buildLayerButton(
+            Icons.warning_amber_outlined,
+            const Color(0xFFF59E0B),
+            _showAlerts,
+            () => setState(() => _showAlerts = !_showAlerts),
           ),
-          _buildToggleItem(
-            'Obstáculos',
-            Icons.warning,
-            Colors.orange,
-            _showObstaculos,
-            (value) => setState(() => _showObstaculos = value),
-          ),
-          _buildToggleItem(
-            'Zonas de Interés',
-            Icons.landscape,
-            Colors.green,
-            _showZonasInteres,
-            (value) => setState(() => _showZonasInteres = value),
-          ),
-          _buildToggleItem(
-            'Mapa de Calor',
-            Icons.signal_cellular_alt,
-            Colors.purple,
-            _showMapaCalor,
-            (value) => setState(() => _showMapaCalor = value),
+          const Divider(height: 1),
+          _buildLayerButton(
+            Icons.location_on_outlined,
+            const Color(0xFF10B981),
+            _showPOIs,
+            () => setState(() => _showPOIs = !_showPOIs),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildToggleItem(
-    String label,
+  Widget _buildLayerButton(
     IconData icon,
     Color color,
-    bool value,
-    Function(bool) onChanged,
+    bool isActive,
+    VoidCallback onTap,
   ) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(width: 8),
-          Text(label, style: const TextStyle(fontSize: 14)),
-          const SizedBox(width: 8),
-          SizedBox(
-            height: 24,
-            child: Switch(
-              value: value,
-              onChanged: onChanged,
-              activeColor: color,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showLayerMenu() {
-    showModalBottomSheet(
-      context: context,
-      builder: (context) => Container(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Capas del Mapa',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 16),
-            SwitchListTile(
-              title: const Text('Tiendas'),
-              secondary: const Icon(Icons.store, color: Colors.blue),
-              value: _showTiendas,
-              onChanged: (value) => setState(() => _showTiendas = value),
-            ),
-            SwitchListTile(
-              title: const Text('Obstáculos'),
-              secondary: const Icon(Icons.warning, color: Colors.orange),
-              value: _showObstaculos,
-              onChanged: (value) => setState(() => _showObstaculos = value),
-            ),
-            SwitchListTile(
-              title: const Text('Zonas de Interés'),
-              secondary: const Icon(Icons.landscape, color: Colors.green),
-              value: _showZonasInteres,
-              onChanged: (value) => setState(() => _showZonasInteres = value),
-            ),
-            SwitchListTile(
-              title: const Text('Mapa de Calor - Conexión'),
-              secondary: const Icon(Icons.signal_cellular_alt, color: Colors.purple),
-              value: _showMapaCalor,
-              onChanged: (value) => setState(() => _showMapaCalor = value),
-            ),
-          ],
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        width: 48,
+        height: 48,
+        alignment: Alignment.center,
+        child: Icon(
+          icon,
+          color: isActive ? color : Colors.grey.shade400,
+          size: 24,
         ),
       ),
     );
+  }
+
+  Widget _buildTrailToggle() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.1),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: InkWell(
+        onTap: () => setState(() => _showTrailPaths = !_showTrailPaths),
+        child: Container(
+          width: 48,
+          height: 48,
+          alignment: Alignment.center,
+          child: Icon(
+            Icons.route,
+            color: _showTrailPaths 
+              ? const Color(0xFF10B981) 
+              : Colors.grey.shade400,
+            size: 24,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRouteCarousel() {
+    if (_loading) {
+      return Container(
+        height: 200,
+        color: Colors.white,
+        child: const Center(
+          child: CircularProgressIndicator(),
+        ),
+      );
+    }
+
+    if (_filteredRutas.isEmpty) {
+      return Container(
+        height: 200,
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.95),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.1),
+              blurRadius: 10,
+              offset: const Offset(0, -2),
+            ),
+          ],
+        ),
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.search_off, size: 48, color: Colors.grey.shade400),
+              const SizedBox(height: 8),
+              Text(
+                _searchQuery.isEmpty ? 'No routes available' : 'No routes found',
+                style: TextStyle(color: Colors.grey.shade600, fontSize: 16),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return SizedBox(
+      height: 200,
+      child: Stack(
+        children: [
+          PageView.builder(
+            controller: _carouselController,
+            physics: const BouncingScrollPhysics(),
+            onPageChanged: (index) {
+              setState(() {
+                _selectedRouteIndex = index;
+              });
+            },
+            itemCount: _filteredRutas.length,
+            itemBuilder: (context, index) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: _buildRouteCard(_filteredRutas[index], index),
+              );
+            },
+          ),
+          // Left arrow
+          if (_selectedRouteIndex > 0)
+            Positioned(
+              left: 8,
+              top: 0,
+              bottom: 0,
+              child: Center(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.2),
+                        blurRadius: 8,
+                      ),
+                    ],
+                  ),
+                  child: IconButton(
+                    onPressed: () {
+                      _carouselController.previousPage(
+                        duration: const Duration(milliseconds: 300),
+                        curve: Curves.easeInOut,
+                      );
+                    },
+                    icon: const Icon(
+                      Icons.arrow_back_ios_new,
+                      color: Color(0xFF10B981),
+                      size: 24,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          // Right arrow
+          if (_selectedRouteIndex < _filteredRutas.length - 1)
+            Positioned(
+              right: 8,
+              top: 0,
+              bottom: 0,
+              child: Center(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.2),
+                        blurRadius: 8,
+                      ),
+                    ],
+                  ),
+                  child: IconButton(
+                    onPressed: () {
+                      _carouselController.nextPage(
+                        duration: const Duration(milliseconds: 300),
+                        curve: Curves.easeInOut,
+                      );
+                    },
+                    icon: const Icon(
+                      Icons.arrow_forward_ios,
+                      color: Color(0xFF10B981),
+                      size: 24,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRouteCard(Ruta ruta, int index) {
+    final isSelected = index == _selectedRouteIndex;
+    
+    return GestureDetector(
+      onTap: () {
+        Navigator.pushNamed(
+          context,
+          '/rutas/${ruta.rutaId}',
+          arguments: MapScreenArguments(
+            language: 'es',
+            ruta: ruta,
+          ),
+        );
+      },
+      child: AnimatedScale(
+        scale: isSelected ? 1.0 : 0.9,
+        duration: const Duration(milliseconds: 300),
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.3),
+                blurRadius: 15,
+                offset: const Offset(0, 5),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: Stack(
+              children: [
+                // Banner image
+                Positioned.fill(
+                  child: ruta.imagenPortadaUrl.isNotEmpty
+                      ? Image.network(
+                          ruta.imagenPortadaUrl,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            color: Colors.grey.shade800,
+                            child: const Icon(
+                              Icons.terrain,
+                              size: 60,
+                              color: Colors.white54,
+                            ),
+                          ),
+                        )
+                      : Container(
+                          color: Colors.grey.shade800,
+                          child: const Icon(
+                            Icons.terrain,
+                            size: 60,
+                            color: Colors.white54,
+                          ),
+                        ),
+                ),
+                // Gradient overlay
+                Positioned.fill(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.transparent,
+                          Colors.black.withOpacity(0.7),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                // Route info
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 16,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        ruta.nombre,
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                          shadows: [
+                            Shadow(
+                              color: Colors.black54,
+                              blurRadius: 4,
+                            ),
+                          ],
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.9),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  _getDifficultyIcon(ruta.dificultad),
+                                  size: 12,
+                                  color: Colors.black87,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  ruta.dificultad,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.black87,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.9),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.straighten_outlined,
+                                  size: 12,
+                                  color: Colors.black87,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${ruta.distanciaKm.toStringAsFixed(1)} km',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.black87,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.9),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.schedule_outlined,
+                                  size: 12,
+                                  color: Colors.black87,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${ruta.duracionHoras.toStringAsFixed(1)}h',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.black87,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  IconData _getDifficultyIcon(String difficulty) {
+    final d = difficulty.toLowerCase();
+    if (d.contains('easy') || d.contains('facil')) return Icons.check_circle_outline;
+    if (d.contains('moderate') || d.contains('moderad')) return Icons.remove_circle_outline;
+    if (d.contains('hard') || d.contains('dificil')) return Icons.warning_amber_outlined;
+    return Icons.info_outline;
   }
 
   void _showPointInfo(MapPoint point) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(point.nombre),
-        content: Text(
-          point.tipo == 'store' 
-            ? 'Tienda cercana disponible' 
-            : 'Reporte de obstáculo',
+        title: Row(
+          children: [
+            Icon(
+              _getPointIcon(point.type),
+              color: _getPointColor(point.type),
+              size: 24,
+            ),
+            const SizedBox(width: 8),
+            Expanded(child: Text(point.name)),
+          ],
+        ),
+        content: Text(_getPointDescription(point.type)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cerrar'),
+            child: const Text('Close'),
           ),
         ],
       ),
     );
   }
+
+  IconData _getPointIcon(String type) {
+    switch (type) {
+      case 'store':
+        return Icons.shopping_bag_outlined;
+      case 'alert':
+        return Icons.warning_amber_outlined;
+      case 'poi':
+        return Icons.location_on_outlined;
+      default:
+        return Icons.place_outlined;
+    }
+  }
+
+  Color _getPointColor(String type) {
+    switch (type) {
+      case 'store':
+        return const Color(0xFF3B82F6);
+      case 'alert':
+        return const Color(0xFFF59E0B);
+      case 'poi':
+        return const Color(0xFF10B981);
+      default:
+        return Colors.grey;
+    }
+  }
+
+  String _getPointDescription(String type) {
+    switch (type) {
+      case 'store':
+        return 'Outdoor store with hiking gear and supplies.';
+      case 'alert':
+        return 'Caution: reported hazard or obstacle on trail.';
+      case 'poi':
+        return 'Point of interest worth visiting.';
+      default:
+        return 'Location marker.';
+    }
+  }
 }
 
-// Modelos de datos
+// Models
 class MapPoint {
   final LatLng latLng;
-  final String nombre;
-  final String tipo;
+  final String name;
+  final String type;
 
   MapPoint({
     required this.latLng,
-    required this.nombre,
-    required this.tipo,
-  });
-}
-
-class ZonaInteres {
-  final String nombre;
-  final List<LatLng> puntos;
-  final Color color;
-
-  ZonaInteres({
-    required this.nombre,
-    required this.puntos,
-    required this.color,
-  });
-}
-
-class HeatPoint {
-  final LatLng latLng;
-  final double intensity; // 0.0 a 1.0
-
-  HeatPoint({
-    required this.latLng,
-    required this.intensity,
+    required this.name,
+    required this.type,
   });
 }

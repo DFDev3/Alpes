@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/alert_service.dart';
+import '../widgets/app_drawer.dart';
 
 class ReportsListPage extends StatefulWidget {
   final String routeId;
@@ -78,6 +79,7 @@ class _ReportsListPageState extends State<ReportsListPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      drawer: const AppDrawer(),
       appBar: AppBar(
         title: Text('Reports - ${widget.routeName}'),
         backgroundColor: const Color(0xFF4CAF50),

@@ -38,6 +38,10 @@ dependencies:
   cupertino_icons: ^1.0.8
   flutter_map: ^8.2.2
   latlong2: ^0.9.1
+  
+  # KMZ/KML parsing
+  archive: ^3.4.10
+  xml: ^6.5.0
 
 dev_dependencies:
   flutter_test:
@@ -60,6 +64,10 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  # KMZ trail files
+  assets:
+    - assets/trails/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

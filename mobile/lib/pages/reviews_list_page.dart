@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/experience_service.dart';
+import '../widgets/app_drawer.dart';
 
 class ReviewsListPage extends StatefulWidget {
   final String routeId;
@@ -79,6 +80,7 @@ class _ReviewsListPageState extends State<ReviewsListPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      drawer: const AppDrawer(),
       appBar: AppBar(
         title: Text('Reviews - ${widget.routeName}'),
         backgroundColor: const Color(0xFF4CAF50),

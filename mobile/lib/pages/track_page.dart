@@ -4,6 +4,7 @@ import '../models/ruta.dart';
 import '../services/ruta_service.dart';
 import '../services/alert_service.dart';
 import '../services/experience_service.dart';
+import '../widgets/app_drawer.dart';
 
 class TrackPage extends StatefulWidget {
   final String language;
@@ -150,6 +151,7 @@ class _TrackPageState extends State<TrackPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      drawer: const AppDrawer(),
       backgroundColor: Colors.grey[100],
       body: CustomScrollView(
         slivers: [
@@ -219,17 +221,32 @@ class _TrackPageState extends State<TrackPage> {
                 ],
               ),
             ),
-            leading: IconButton(
-              icon: Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.3),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.arrow_back, color: Colors.white),
+            leading: Builder(
+              builder: (context) => Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.menu, color: Colors.white),
+                    onPressed: () {
+                      Scaffold.of(context).openDrawer();
+                    },
+                  ),
+                ],
               ),
-              onPressed: widget.onBack,
             ),
+            actions: [
+              IconButton(
+                icon: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(0.3),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.arrow_back, color: Colors.white),
+                ),
+                onPressed: widget.onBack,
+              ),
+            ],
           ),
 
           // CONTENT
