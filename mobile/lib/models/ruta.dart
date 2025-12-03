@@ -9,6 +9,7 @@ class Ruta {
   final double distanciaKm;
   final double duracionHoras;
   final String imagenPortadaUrl;
+  final List<List<double>>? trailCoordinates;
 
   Ruta({
     required this.rutaId,
@@ -17,6 +18,7 @@ class Ruta {
     required this.distanciaKm,
     required this.duracionHoras,
     required this.imagenPortadaUrl,
+    this.trailCoordinates,
   });
 
   factory Ruta.fromJson(Map<String, dynamic> json) {
@@ -56,6 +58,11 @@ class Ruta {
       distanciaKm: (json['distancia_km'] as num).toDouble(),
       duracionHoras: (json['duracion_horas'] as num).toDouble(),
       imagenPortadaUrl: (json['imagen_portada_url'] ?? '').toString(),
+      trailCoordinates: json['trail_coordinates'] != null
+          ? (json['trail_coordinates'] as List)
+              .map((coord) => (coord as List).map((c) => (c as num).toDouble()).toList())
+              .toList()
+          : null,
     );
   }
 }

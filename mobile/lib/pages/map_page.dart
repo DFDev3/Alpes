@@ -3,7 +3,6 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import '../models/ruta.dart';
 import '../services/ruta_service.dart';
-import '../services/kmz_service.dart';
 import '../widgets/app_drawer.dart';
 
 class MapPage extends StatefulWidget {
@@ -21,15 +20,11 @@ class _MapPageState extends State<MapPage> {
   List<Ruta> _rutas = [];
   List<Ruta> _filteredRutas = [];
   bool _loading = true;
-  int _selectedRouteIndex = 0;
+  int _selectedRouteIndex = -1; // -1 = welcome card, 0+ = route index
   String _searchQuery = '';
 
-  // KMZ Trail data
-  final KmzService _kmzService = KmzService();
-  List<Trail> _kmzTrails = [];
-  List<PointOfInterest> _kmzPois = [];
+  // Trail display
   bool _showTrailPaths = true;
-  int? _selectedTrailIndex;
 
   // Toggle states for layers
   bool _showStores = true;
@@ -86,9 +81,22 @@ class _MapPageState extends State<MapPage> {
   @override
   void initState() {
     super.initState();
-    _loadRoutes();
-    // Load KMZ asynchronously without blocking
-    Future.microtask(() => _loadKmzData());
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    await _loadRoutes();
+    _centerMapOnFirstRoute();
+  }
+
+  void _centerMapOnFirstRoute() {
+    if (_filteredRutas.isNotEmpty && _filteredRutas.first.trailCoordinates != null) {
+      final coords = _filteredRutas.first.trailCoordinates!;
+      if (coords.isNotEmpty) {
+        final center = LatLng(coords.first[0], coords.first[1]);
+        _mapController.move(center, 13.0);
+      }
+    }
   }
 
   @override
@@ -129,56 +137,46 @@ class _MapPageState extends State<MapPage> {
                  ruta.dificultad.toLowerCase().contains(query.toLowerCase());
         }).toList();
       }
-      _selectedRouteIndex = 0;
+      _selectedRouteIndex = -1; // Reset to welcome card
+      _carouselController.jumpToPage(0);
     });
   }
 
-  Future<void> _loadKmzData() async {
-    try {
-      final data = await _kmzService.parseKmzFromAssets(
-        'assets/trails/Track_Senderos.kmz'
-      );
-      
-      setState(() {
-        _kmzTrails = data.trails;
-        _kmzPois = data.pois;
-      });
-      
-      debugPrint('✅ Loaded ${_kmzTrails.length} trails and ${_kmzPois.length} POIs from KMZ');
-      
-      // Debug: Print each trail info
-      for (int i = 0; i < _kmzTrails.length; i++) {
-        final trail = _kmzTrails[i];
-        debugPrint('Trail $i: ${trail.name} - ${trail.coordinates.length} points');
+  void _onCarouselPageChanged(int index) {
+    setState(() {
+      _selectedRouteIndex = index - 1; // -1 for welcome card
+    });
+
+    // Navigate map based on selection
+    if (_selectedRouteIndex == -1) {
+      // Welcome card: show general area with all trails
+      _mapController.move(const LatLng(6.732396, -73.096216), 13.0);
+    } else if (_selectedRouteIndex >= 0 && _selectedRouteIndex < _filteredRutas.length) {
+      final selectedRoute = _filteredRutas[_selectedRouteIndex];
+      if (selectedRoute.trailCoordinates != null && selectedRoute.trailCoordinates!.isNotEmpty) {
+        final coords = selectedRoute.trailCoordinates!;
+        final center = LatLng(coords.first[0], coords.first[1]);
+        _mapController.move(center, 15.0);
+      } else {
+        // No trail for this route, use default zoom
+        _mapController.move(const LatLng(6.732396, -73.096216), 15.0);
       }
-      
-      // Auto-center on first trail if available
-      if (_kmzTrails.isNotEmpty && _kmzTrails.first.coordinates.isNotEmpty) {
-        _mapController.move(_kmzTrails.first.center, 13.0);
-      }
-    } catch (e) {
-      debugPrint('⚠️  Error loading KMZ: $e');
-      // Continue without KMZ data - app still works
     }
   }
 
-  Color _getTrailColor(Trail trail, {bool isSelected = false}) {
+  Color _getTrailColorForRoute(Ruta ruta, {bool isSelected = false}) {
     if (isSelected) return const Color(0xFF10B981);
     
-    final desc = trail.description.toLowerCase();
-    final name = trail.name.toLowerCase();
+    final dificultad = ruta.dificultad.toLowerCase();
     
-    if (desc.contains('easy') || desc.contains('fácil') || desc.contains('facil') ||
-        name.contains('easy') || name.contains('fácil') || name.contains('facil')) {
+    if (dificultad.contains('fácil') || dificultad.contains('facil') || dificultad.contains('easy')) {
       return Colors.green;
-    } else if (desc.contains('moderate') || desc.contains('moderado') ||
-               name.contains('moderate') || name.contains('moderado')) {
+    } else if (dificultad.contains('moderado') || dificultad.contains('moderate')) {
       return Colors.orange;
-    } else if (desc.contains('hard') || desc.contains('difícil') || desc.contains('dificil') ||
-               name.contains('hard') || name.contains('difícil') || name.contains('dificil')) {
+    } else if (dificultad.contains('difícil') || dificultad.contains('dificil') || dificultad.contains('hard')) {
       return Colors.red;
     }
-    return const Color.fromARGB(255, 116, 56, 22); // 
+    return const Color.fromARGB(255, 116, 56, 22);
   }
 
   @override
@@ -203,18 +201,34 @@ class _MapPageState extends State<MapPage> {
                 userAgentPackageName: 'com.example.alpes',
               ),
 
-              // KMZ Trail Polylines
-              if (_showTrailPaths && _kmzTrails.isNotEmpty)
+              // Trail Polylines from API
+              if (_showTrailPaths)
                 PolylineLayer(
-                  polylines: _kmzTrails.asMap().entries.map((entry) {
+                  polylines: _filteredRutas.asMap().entries.where((entry) {
                     final index = entry.key;
-                    final trail = entry.value;
-                    final isSelected = index == _selectedTrailIndex;
+                    final ruta = entry.value;
+                    
+                    // Only show routes with trail coordinates
+                    if (ruta.trailCoordinates == null) return false;
+                    
+                    // On welcome card: show all trails
+                    if (_selectedRouteIndex == -1) return true;
+                    
+                    // Show only selected route's trail
+                    return index == _selectedRouteIndex;
+                  }).map((entry) {
+                    final index = entry.key;
+                    final ruta = entry.value;
+                    final coords = ruta.trailCoordinates!
+                        .map((coord) => LatLng(coord[0], coord[1]))
+                        .toList();
+                    
+                    final isSelected = index == _selectedRouteIndex;
                     
                     return Polyline(
-                      points: trail.coordinates,
+                      points: coords,
                       strokeWidth: isSelected ? 5.0 : 3.5,
-                      color: _getTrailColor(trail, isSelected: isSelected),
+                      color: _getTrailColorForRoute(ruta, isSelected: isSelected),
                       borderStrokeWidth: isSelected ? 2.0 : 1.0,
                       borderColor: Colors.white,
                     );
@@ -587,21 +601,19 @@ class _MapPageState extends State<MapPage> {
           PageView.builder(
             controller: _carouselController,
             physics: const BouncingScrollPhysics(),
-            onPageChanged: (index) {
-              setState(() {
-                _selectedRouteIndex = index;
-              });
-            },
-            itemCount: _filteredRutas.length,
+            onPageChanged: _onCarouselPageChanged,
+            itemCount: _filteredRutas.length + 1, // +1 for welcome card
             itemBuilder: (context, index) {
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                child: _buildRouteCard(_filteredRutas[index], index),
+                child: index == 0 
+                  ? _buildWelcomeCard()
+                  : _buildRouteCard(_filteredRutas[index - 1], index - 1),
               );
             },
           ),
           // Left arrow
-          if (_selectedRouteIndex > 0)
+          if (_selectedRouteIndex > -1)
             Positioned(
               left: 8,
               top: 0,
@@ -635,7 +647,7 @@ class _MapPageState extends State<MapPage> {
               ),
             ),
           // Right arrow
-          if (_selectedRouteIndex < _filteredRutas.length - 1)
+          if (_selectedRouteIndex < _filteredRutas.length)
             Positioned(
               right: 8,
               top: 0,
@@ -669,6 +681,124 @@ class _MapPageState extends State<MapPage> {
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildWelcomeCard() {
+    final isSelected = _selectedRouteIndex == -1;
+    
+    return AnimatedScale(
+      scale: isSelected ? 1.0 : 0.9,
+      duration: const Duration(milliseconds: 300),
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFF10B981),
+              Color(0xFF059669),
+            ],
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.3),
+              blurRadius: 15,
+              offset: const Offset(0, 5),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: Stack(
+            children: [
+              // Pattern overlay
+              Positioned.fill(
+                child: Opacity(
+                  opacity: 0.1,
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      image: DecorationImage(
+                        image: NetworkImage(
+                          'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=800',
+                        ),
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              // Content
+              Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(
+                            Icons.map_outlined,
+                            color: Colors.white,
+                            size: 28,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Text(
+                            'General Map',
+                            style: TextStyle(
+                              fontSize: 24,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Browse all trails and points of interest',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Colors.white.withOpacity(0.95),
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.swipe_right,
+                          color: Colors.white70,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Swipe to explore routes',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.white.withOpacity(0.8),
+                            fontStyle: FontStyle.italic,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

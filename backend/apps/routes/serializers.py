@@ -28,6 +28,7 @@ class RutaListSerializer(serializers.ModelSerializer):
             "distancia_km",
             "duracion_horas",
             "imagen_portada_url",
+            "trail_coordinates",
         ]
 
     def get_imagen_portada_url(self, obj):
@@ -57,6 +58,7 @@ class RutaDetailSerializer(serializers.ModelSerializer):
             "distancia_km",
             "duracion_horas",
             "geofence_polygon",
+            "trail_coordinates",
             "galeria",
             "servicios",
             "conectividad",

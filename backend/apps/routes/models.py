@@ -16,6 +16,11 @@ class Dificultad(models.TextChoices):
 class Ruta(UUIDModelMixin, TimeStampedModelMixin):
     """Route model"""
 
+    orden = models.IntegerField(
+        _("orden"),
+        default=0,
+        help_text="Order for display in lists (lower numbers first)",
+    )
     nombre_i18n = models.JSONField(
         _("nombre i18n"), default=dict, help_text="JSON with es, en, fr translations"
     )
@@ -37,11 +42,17 @@ class Ruta(UUIDModelMixin, TimeStampedModelMixin):
         blank=True,
         help_text="GeoJSON polygon for route geofence",
     )
+    trail_coordinates = models.JSONField(
+        _("trail coordinates"),
+        null=True,
+        blank=True,
+        help_text="Array of [lat, lng] coordinates for the trail path",
+    )
 
     class Meta:
         verbose_name = _("Ruta")
         verbose_name_plural = _("Rutas")
-        ordering = ["-created_at"]
+        ordering = ["orden", "created_at"]
 
     def __str__(self):
         nombre_es = self.nombre_i18n.get("es", "Sin nombre")
