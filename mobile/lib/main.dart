@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'services/auth_service.dart';
+import 'providers/language_provider.dart';
 import 'pages/map_page.dart';
 import 'pages/login_page.dart';
 import 'pages/welcome_page.dart';
@@ -29,13 +31,15 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'Hiking App',
-      theme: ThemeData(primarySwatch: Colors.green),
-      initialRoute: '/welcome',
+    return ChangeNotifierProvider(
+      create: (_) => LanguageProvider(),
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        title: 'Hiking App',
+        theme: ThemeData(primarySwatch: Colors.green),
+        initialRoute: '/welcome',
 
-      routes: {
+        routes: {
         '/welcome': (_) => const WelcomePage(),
         '/data': (_) => const DataConsentPage(),
         '/': (_) => const MapPage(),
@@ -136,6 +140,7 @@ class MyApp extends StatelessWidget {
         }
         return null; // fall back to default behavior
       },
+      ),
     );
   }
 }

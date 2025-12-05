@@ -22,18 +22,68 @@ class _ReportPageState extends State<ReportPage> {
   String? _selectedNature;
   bool _submitting = false;
 
-  // Display names for report types
-  static const List<Map<String, String>> reportNatures = [
-    {'display': 'Natural Hazard', 'value': 'NATURAL_HAZARD'},
-    {'display': 'Obstacle', 'value': 'OBSTACLE'},
-    {'display': 'Fallen Tree', 'value': 'FALLEN_TREE'},
-    {'display': 'Path Not Clear', 'value': 'PATH_NOT_CLEAR'},
-    {'display': 'Animal Hazard', 'value': 'ANIMAL_HAZARD'},
-    {'display': 'Landslide', 'value': 'LANDSLIDE'},
-    {'display': 'Flooding', 'value': 'FLOODING'},
-    {'display': 'Bridge Damaged', 'value': 'BRIDGE_DAMAGED'},
-    {'display': 'Signage Missing', 'value': 'SIGNAGE_MISSING'},
-    {'display': 'Other', 'value': 'OTHER'},
+  // Display names and icons for report types
+  static const List<Map<String, dynamic>> reportNatures = [
+    {
+      'display': 'Natural Hazard',
+      'value': 'NATURAL_HAZARD',
+      'icon': Icons.terrain,
+      'color': Color(0xFF8B4513),
+    },
+    {
+      'display': 'Obstacle',
+      'value': 'OBSTACLE',
+      'icon': Icons.block,
+      'color': Color(0xFFDC2626),
+    },
+    {
+      'display': 'Fallen Tree',
+      'value': 'FALLEN_TREE',
+      'icon': Icons.park,
+      'color': Color(0xFF059669),
+    },
+    {
+      'display': 'Path Not Clear',
+      'value': 'PATH_NOT_CLEAR',
+      'icon': Icons.warning,
+      'color': Color(0xFFF59E0B),
+    },
+    {
+      'display': 'Animal Hazard',
+      'value': 'ANIMAL_HAZARD',
+      'icon': Icons.pets,
+      'color': Color(0xFFEA580C),
+    },
+    {
+      'display': 'Landslide',
+      'value': 'LANDSLIDE',
+      'icon': Icons.landscape,
+      'color': Color(0xFF64748B),
+    },
+    {
+      'display': 'Flooding',
+      'value': 'FLOODING',
+      'icon': Icons.water,
+      'color': Color(0xFF0EA5E9),
+    },
+    {
+      'display': 'Bridge Damaged',
+      'value': 'BRIDGE_DAMAGED',
+      'icon': Icons.power_input,
+      'color': Color(0xFF7C3AED),
+    },
+    {
+      'display': 'Signage Missing',
+      'value': 'SIGNAGE_MISSING',
+      'icon': Icons.signpost,
+      'color': Color(0xFF4F46E5),
+    },
+    {
+      'display': 'Other',
+      'value': 'OTHER',
+      'icon': Icons.more_horiz,
+      'color': Color(0xFF6366F1),
+    },
   ];
 
   @override
@@ -219,49 +269,22 @@ class _ReportPageState extends State<ReportPage> {
                     ),
                     const SizedBox(height: 24),
 
-                    // Nature dropdown
+                    // Nature icon buttons
                     _buildSectionLabel('Issue Type', Icons.category),
-                    const SizedBox(height: 8),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.grey.shade300),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.05),
-                            blurRadius: 4,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: DropdownButtonFormField<String>(
-                        value: _selectedNature,
-                        decoration: InputDecoration(
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 16,
-                          ),
-                          border: InputBorder.none,
-                          hintText: 'Select issue type',
-                          hintStyle: TextStyle(color: Colors.grey.shade500),
-                          prefixIcon: Icon(
-                            Icons.warning_amber,
-                            color: Colors.orange.shade600,
+                    const SizedBox(height: 12),
+                    _buildIssueTypeSelector(),
+                    if (_selectedNature == null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8, left: 4),
+                        child: Text(
+                          'Please select an issue type',
+                          style: TextStyle(
+                            color: Colors.grey.shade600,
+                            fontSize: 12,
+                            fontStyle: FontStyle.italic,
                           ),
                         ),
-                        items: reportNatures.map((nature) {
-                          return DropdownMenuItem<String>(
-                            value: nature['value'],
-                            child: Text(nature['display']!),
-                          );
-                        }).toList(),
-                        onChanged: (value) {
-                          setState(() => _selectedNature = value);
-                        },
-                        dropdownColor: Colors.white,
                       ),
-                    ),
                     const SizedBox(height: 24),
 
                     // Description field
@@ -416,6 +439,86 @@ class _ReportPageState extends State<ReportPage> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildIssueTypeSelector() {
+    return Wrap(
+      spacing: 12,
+      runSpacing: 12,
+      children: reportNatures.map((nature) {
+        final isSelected = _selectedNature == nature['value'];
+        final color = nature['color'] as Color;
+        
+        return InkWell(
+          onTap: () {
+            setState(() {
+              _selectedNature = nature['value'] as String;
+            });
+          },
+          borderRadius: BorderRadius.circular(16),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              gradient: isSelected
+                  ? LinearGradient(
+                      colors: [color, color.withOpacity(0.7)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    )
+                  : null,
+              color: isSelected ? null : Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: isSelected ? color : Colors.grey.shade300,
+                width: isSelected ? 2.5 : 1.5,
+              ),
+              boxShadow: [
+                if (isSelected)
+                  BoxShadow(
+                    color: color.withOpacity(0.4),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  )
+                else
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.08),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  nature['icon'] as IconData,
+                  color: isSelected ? Colors.white : color,
+                  size: 26,
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  nature['display'] as String,
+                  style: TextStyle(
+                    color: isSelected ? Colors.white : Colors.grey.shade800,
+                    fontSize: 14,
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                  ),
+                ),
+                if (isSelected) ...[
+                  const SizedBox(width: 6),
+                  const Icon(
+                    Icons.check_circle,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      }).toList(),
     );
   }
 

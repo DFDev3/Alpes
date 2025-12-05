@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:provider/provider.dart';
 import '../models/ruta.dart';
 import '../services/ruta_service.dart';
 import '../widgets/app_drawer.dart';
+import '../widgets/language_selector.dart';
+import '../providers/language_provider.dart';
 
 class MapPage extends StatefulWidget {
   const MapPage({super.key});
@@ -165,22 +168,42 @@ class _MapPageState extends State<MapPage> {
   }
 
   Color _getTrailColorForRoute(Ruta ruta, {bool isSelected = false}) {
-    if (isSelected) return const Color(0xFF10B981);
-    
     final dificultad = ruta.dificultad.toLowerCase();
     
+    Color baseColor;
     if (dificultad.contains('fácil') || dificultad.contains('facil') || dificultad.contains('easy')) {
-      return Colors.green;
+      baseColor = Colors.green;
     } else if (dificultad.contains('moderado') || dificultad.contains('moderate')) {
-      return Colors.orange;
+      baseColor = Colors.orange;
     } else if (dificultad.contains('difícil') || dificultad.contains('dificil') || dificultad.contains('hard')) {
-      return Colors.red;
+      baseColor = Colors.red;
+    } else {
+      baseColor = const Color.fromARGB(255, 116, 56, 22);
     }
-    return const Color.fromARGB(255, 116, 56, 22);
+    
+    // If selected, use a brighter/more saturated version of the color
+    if (isSelected) {
+      if (baseColor == Colors.green) return const Color(0xFF10B981);
+      if (baseColor == Colors.orange) return const Color(0xFFFF8C00);
+      if (baseColor == Colors.red) return const Color(0xFFDC2626);
+      return baseColor;
+    }
+    
+    return baseColor;
   }
 
   @override
   Widget build(BuildContext context) {
+    final languageProvider = Provider.of<LanguageProvider>(context);
+    final currentLanguage = languageProvider.currentLanguage;
+    
+    // Translate search placeholder
+    final searchPlaceholder = {
+      'es': 'Buscar senderos...',
+      'en': 'Search trails...',
+      'fr': 'Rechercher des sentiers...',
+    }[currentLanguage] ?? 'Search trails...';
+    
     return Scaffold(
       drawer: const AppDrawer(currentRoute: '/'),
       body: Builder(
@@ -337,16 +360,23 @@ class _MapPageState extends State<MapPage> {
 
           // Top layer toggle
           Positioned(
-            top: 48,
+            top: 120,
             right: 16,
             child: _buildLayerToggle(),
           ),
 
           // Trail paths toggle
           Positioned(
-            top: 200,
+            top: 272,
             right: 16,
             child: _buildTrailToggle(),
+          ),
+
+          // Language selector (top right, aligned with Alpes title)
+          Positioned(
+            top: 8,
+            right: 16,
+            child: const LanguageSelector(),
           ),
 
           // App branding
@@ -409,7 +439,7 @@ class _MapPageState extends State<MapPage> {
           Positioned(
             top: 62,
             left: 16,
-            right: 80,
+            right: 16,
             child: Container(
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -425,7 +455,7 @@ class _MapPageState extends State<MapPage> {
               child: TextField(
                 controller: _searchController,
                 decoration: InputDecoration(
-                  hintText: 'Search trails...',
+                  hintText: searchPlaceholder,
                   hintStyle: TextStyle(color: Colors.grey.shade400),
                   prefixIcon: Icon(Icons.search, color: Colors.grey.shade600),
                   suffixIcon: _searchQuery.isNotEmpty
@@ -604,11 +634,14 @@ class _MapPageState extends State<MapPage> {
             onPageChanged: _onCarouselPageChanged,
             itemCount: _filteredRutas.length + 1, // +1 for welcome card
             itemBuilder: (context, index) {
+              final languageProvider = Provider.of<LanguageProvider>(context);
+              final currentLanguage = languageProvider.currentLanguage;
+              
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: index == 0 
                   ? _buildWelcomeCard()
-                  : _buildRouteCard(_filteredRutas[index - 1], index - 1),
+                  : _buildRouteCard(_filteredRutas[index - 1], index - 1, currentLanguage),
               );
             },
           ),
@@ -803,8 +836,10 @@ class _MapPageState extends State<MapPage> {
     );
   }
 
-  Widget _buildRouteCard(Ruta ruta, int index) {
+  Widget _buildRouteCard(Ruta ruta, int index, String currentLanguage) {
     final isSelected = index == _selectedRouteIndex;
+    final languageProvider = Provider.of<LanguageProvider>(context);
+    final currentLanguage = languageProvider.currentLanguage;
     
     return GestureDetector(
       onTap: () {
@@ -812,7 +847,7 @@ class _MapPageState extends State<MapPage> {
           context,
           '/rutas/${ruta.rutaId}',
           arguments: MapScreenArguments(
-            language: 'es',
+            language: currentLanguage,
             ruta: ruta,
           ),
         );
@@ -885,7 +920,7 @@ class _MapPageState extends State<MapPage> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        ruta.nombre,
+                        ruta.getNombre(currentLanguage),
                         style: const TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
@@ -916,13 +951,13 @@ class _MapPageState extends State<MapPage> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  _getDifficultyIcon(ruta.dificultad),
+                                  _getDifficultyIcon(ruta.getDificultad(currentLanguage)),
                                   size: 12,
                                   color: Colors.black87,
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  ruta.dificultad,
+                                  ruta.getDificultad(currentLanguage),
                                   style: const TextStyle(
                                     fontSize: 11,
                                     color: Colors.black87,
