@@ -17,7 +17,10 @@ class MapPage extends StatefulWidget {
 
 class _MapPageState extends State<MapPage> {
   final MapController _mapController = MapController();
-  final PageController _carouselController = PageController(viewportFraction: 0.85);
+  final PageController _carouselController = PageController(
+    viewportFraction: 0.85,
+    initialPage: 10000, // Start at a large number for infinite scrolling
+  );
   final TextEditingController _searchController = TextEditingController();
   
   List<Ruta> _rutas = [];
@@ -141,13 +144,16 @@ class _MapPageState extends State<MapPage> {
         }).toList();
       }
       _selectedRouteIndex = -1; // Reset to welcome card
-      _carouselController.jumpToPage(0);
+      _carouselController.jumpToPage(10000); // Reset to middle position for infinite scroll
     });
   }
 
   void _onCarouselPageChanged(int index) {
+    final totalItems = _filteredRutas.length + 1; // +1 for welcome card
+    final actualIndex = index % totalItems;
+    
     setState(() {
-      _selectedRouteIndex = index - 1; // -1 for welcome card
+      _selectedRouteIndex = actualIndex - 1; // -1 for welcome card
     });
 
     // Navigate map based on selection
@@ -275,7 +281,7 @@ class _MapPageState extends State<MapPage> {
                                 shape: BoxShape.circle,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.black.withOpacity(0.2),
+                                    color: Colors.black.withValues(alpha: 0.2),
                                     blurRadius: 4,
                                   ),
                                 ],
@@ -303,7 +309,7 @@ class _MapPageState extends State<MapPage> {
                                 shape: BoxShape.circle,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.black.withOpacity(0.2),
+                                    color: Colors.black.withValues(alpha: 0.2),
                                     blurRadius: 4,
                                   ),
                                 ],
@@ -331,7 +337,7 @@ class _MapPageState extends State<MapPage> {
                                 shape: BoxShape.circle,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.black.withOpacity(0.2),
+                                    color: Colors.black.withValues(alpha: 0.2),
                                     blurRadius: 4,
                                   ),
                                 ],
@@ -386,11 +392,11 @@ class _MapPageState extends State<MapPage> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.95),
+                color: Colors.white.withValues(alpha: 0.95),
                 borderRadius: BorderRadius.circular(12),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
+                    color: Colors.black.withValues(alpha: 0.1),
                     blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),
@@ -446,7 +452,7 @@ class _MapPageState extends State<MapPage> {
                 borderRadius: BorderRadius.circular(12),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.1),
+                    color: Colors.black.withValues(alpha: 0.1),
                     blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),
@@ -498,7 +504,7 @@ class _MapPageState extends State<MapPage> {
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withValues(alpha: 0.1),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -560,7 +566,7 @@ class _MapPageState extends State<MapPage> {
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withValues(alpha: 0.1),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -599,10 +605,10 @@ class _MapPageState extends State<MapPage> {
       return Container(
         height: 200,
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.95),
+          color: Colors.white.withValues(alpha: 0.95),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.1),
+              color: Colors.black.withValues(alpha: 0.1),
               blurRadius: 10,
               offset: const Offset(0, -2),
             ),
@@ -632,22 +638,24 @@ class _MapPageState extends State<MapPage> {
             controller: _carouselController,
             physics: const BouncingScrollPhysics(),
             onPageChanged: _onCarouselPageChanged,
-            itemCount: _filteredRutas.length + 1, // +1 for welcome card
+            itemCount: 20000, // Large number for infinite scrolling effect
             itemBuilder: (context, index) {
               final languageProvider = Provider.of<LanguageProvider>(context);
               final currentLanguage = languageProvider.currentLanguage;
               
+              final totalItems = _filteredRutas.length + 1;
+              final actualIndex = index % totalItems;
+              
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                child: index == 0 
+                child: actualIndex == 0 
                   ? _buildWelcomeCard()
-                  : _buildRouteCard(_filteredRutas[index - 1], index - 1, currentLanguage),
+                  : _buildRouteCard(_filteredRutas[actualIndex - 1], actualIndex - 1, currentLanguage),
               );
             },
           ),
           // Left arrow
-          if (_selectedRouteIndex > -1)
-            Positioned(
+          Positioned(
               left: 8,
               top: 0,
               bottom: 0,
@@ -658,7 +666,7 @@ class _MapPageState extends State<MapPage> {
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.2),
+                        color: Colors.black.withValues(alpha: 0.2),
                         blurRadius: 8,
                       ),
                     ],
@@ -680,8 +688,7 @@ class _MapPageState extends State<MapPage> {
               ),
             ),
           // Right arrow
-          if (_selectedRouteIndex < _filteredRutas.length)
-            Positioned(
+          Positioned(
               right: 8,
               top: 0,
               bottom: 0,
@@ -692,7 +699,7 @@ class _MapPageState extends State<MapPage> {
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.2),
+                        color: Colors.black.withValues(alpha: 0.2),
                         blurRadius: 8,
                       ),
                     ],
@@ -738,7 +745,7 @@ class _MapPageState extends State<MapPage> {
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.3),
+              color: Colors.black.withValues(alpha: 0.3),
               blurRadius: 15,
               offset: const Offset(0, 5),
             ),
@@ -776,7 +783,7 @@ class _MapPageState extends State<MapPage> {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.2),
+                            color: Colors.white.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: const Icon(
@@ -803,7 +810,7 @@ class _MapPageState extends State<MapPage> {
                       'Browse all trails and points of interest',
                       style: TextStyle(
                         fontSize: 14,
-                        color: Colors.white.withOpacity(0.95),
+                        color: Colors.white.withValues(alpha: 0.95),
                         height: 1.4,
                       ),
                     ),
@@ -820,7 +827,7 @@ class _MapPageState extends State<MapPage> {
                           'Swipe to explore routes',
                           style: TextStyle(
                             fontSize: 12,
-                            color: Colors.white.withOpacity(0.8),
+                            color: Colors.white.withValues(alpha: 0.8),
                             fontStyle: FontStyle.italic,
                           ),
                         ),
@@ -861,7 +868,7 @@ class _MapPageState extends State<MapPage> {
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.3),
+                color: Colors.black.withValues(alpha: 0.3),
                 blurRadius: 15,
                 offset: const Offset(0, 5),
               ),
@@ -904,7 +911,7 @@ class _MapPageState extends State<MapPage> {
                         end: Alignment.bottomCenter,
                         colors: [
                           Colors.transparent,
-                          Colors.black.withOpacity(0.7),
+                          Colors.black.withValues(alpha: 0.7),
                         ],
                       ),
                     ),
@@ -944,7 +951,7 @@ class _MapPageState extends State<MapPage> {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.9),
+                              color: Colors.white.withValues(alpha: 0.9),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Row(
@@ -974,7 +981,7 @@ class _MapPageState extends State<MapPage> {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.9),
+                              color: Colors.white.withValues(alpha: 0.9),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Row(
@@ -1004,7 +1011,7 @@ class _MapPageState extends State<MapPage> {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.9),
+                              color: Colors.white.withValues(alpha: 0.9),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Row(

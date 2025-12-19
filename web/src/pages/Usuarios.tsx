@@ -70,6 +70,23 @@ const mockRutas = [
   { id: 'r6', nombre: 'Sendero de las Aves' },
 ];
 
+const mockMunicipios = [
+  'Zapatoca',
+  'La Fuente',
+  'Guane',
+  'Barichara',
+  'Villanueva',
+  'Jordán',
+  'Los Santos',
+  'Aratoca',
+  'San Miguel',
+  'Laguna',
+  'Molagavita',
+  'Cepitá',
+  'El Pescadero',
+  'La Mesa',
+];
+
 interface UserFormModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -81,15 +98,15 @@ const UserFormModal: React.FC<UserFormModalProps> = ({
   onClose,
   editingUser 
 }) => {
-  const [selectedRutas, setSelectedRutas] = useState<string[]>(
+  const [selectedMunicipios, setSelectedMunicipios] = useState<string[]>(
     editingUser?.rutasAsignadas || []
   );
 
-  const toggleRuta = (rutaNombre: string) => {
-    setSelectedRutas(prev =>
-      prev.includes(rutaNombre)
-        ? prev.filter(r => r !== rutaNombre)
-        : [...prev, rutaNombre]
+  const toggleMunicipio = (municipio: string) => {
+    setSelectedMunicipios(prev =>
+      prev.includes(municipio)
+        ? prev.filter(m => m !== municipio)
+        : [...prev, municipio]
     );
   };
 
@@ -145,37 +162,40 @@ const UserFormModal: React.FC<UserFormModalProps> = ({
             )}
           </div>
 
-          {/* Permisos - Rutas Asignadas */}
+          {/* Permisos - Municipios Asignados */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <label className="text-sm font-medium text-slate-700">
-                Permisos de Rutas
+                Municipios Asignados
               </label>
               <Badge variant="secondary">
-                {selectedRutas.length} seleccionadas
+                {selectedMunicipios.length} seleccionados
               </Badge>
             </div>
             <p className="text-sm text-slate-500">
-              Selecciona las rutas que este administrador podrá gestionar
+              Selecciona los municipios que este administrador podrá gestionar. 
+              Tendrá acceso a todas las rutas que inicien o terminen en estos municipios.
             </p>
 
-            <div className="border border-slate-200 rounded-lg p-4 max-h-64 overflow-y-auto space-y-2">
-              {mockRutas.map((ruta) => (
-                <label
-                  key={ruta.id}
-                  className="flex items-center space-x-3 p-3 rounded-lg hover:bg-slate-50 cursor-pointer transition-colors"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedRutas.includes(ruta.nombre)}
-                    onChange={() => toggleRuta(ruta.nombre)}
-                    className="w-4 h-4 text-primary-600 border-slate-300 rounded focus:ring-primary-600 focus:ring-2"
-                  />
-                  <span className="text-sm text-slate-700 flex-1">
-                    {ruta.nombre}
-                  </span>
-                </label>
-              ))}
+            <div className="border border-slate-200 rounded-lg p-4 max-h-64 overflow-y-auto">
+              <div className="grid grid-cols-2 gap-2">
+                {mockMunicipios.map((municipio) => (
+                  <label
+                    key={municipio}
+                    className="flex items-center space-x-2 p-2 rounded-lg hover:bg-slate-50 cursor-pointer transition-colors"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedMunicipios.includes(municipio)}
+                      onChange={() => toggleMunicipio(municipio)}
+                      className="w-4 h-4 text-primary-600 border-slate-300 rounded focus:ring-primary-600 focus:ring-2"
+                    />
+                    <span className="text-sm text-slate-700">
+                      {municipio}
+                    </span>
+                  </label>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -183,7 +203,7 @@ const UserFormModal: React.FC<UserFormModalProps> = ({
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
             <p className="text-sm text-blue-800">
               <strong>Nota:</strong> Los administradores locales solo podrán ver y gestionar
-              las alertas, experiencias y contenido de las rutas que tienen asignadas.
+              las rutas, alertas, experiencias y contenido relacionado con los municipios asignados.
             </p>
           </div>
         </div>

@@ -8,6 +8,7 @@ import AdminLayout from './components/layout/AdminLayout';
 // Pages
 import Dashboard from './pages/Dashboard';
 import Rutas from './pages/Rutas';
+import Municipios from './pages/Municipios';
 import Alertas from './pages/Alertas';
 import Experiencias from './pages/Experiencias';
 import Usuarios from './pages/Usuarios';
@@ -28,6 +29,7 @@ const App: React.FC = () => {
         <Route element={<AdminLayout userRole={userRole} userName={userName} />}>
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/rutas" element={<Rutas />} />
+          <Route path="/municipios" element={<Municipios />} />
           <Route path="/alertas" element={<Alertas />} />
           <Route path="/experiencias" element={<Experiencias />} />
           <Route path="/usuarios" element={<Usuarios />} />

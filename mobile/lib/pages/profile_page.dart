@@ -680,7 +680,7 @@ class _ProfilePageState extends State<ProfilePage> {
       builder: (ctx) => GestureDetector(
         onTap: () => Navigator.pop(ctx),
         child: Container(
-          color: Colors.black.withOpacity(0.85),
+          color: Colors.black.withValues(alpha: 0.85),
           alignment: Alignment.center,
           child: Hero(
             tag: 'profile-avatar-hero',

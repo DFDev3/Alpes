@@ -181,7 +181,7 @@ class _DataConsentPageState extends State<DataConsentPage> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       elevation: 10,
-                      shadowColor: Colors.green.withOpacity(0.3),
+                      shadowColor: Colors.green.withValues(alpha: 0.3),
                     ),
                     child: const Text(
                       'Accept and Continue',
@@ -224,7 +224,7 @@ class _Section extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                color: iconColor.withOpacity(0.15),
+                color: iconColor.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(icon, color: iconColor),

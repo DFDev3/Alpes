@@ -5,19 +5,53 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from django.shortcuts import get_object_or_404
+from django.db.models import Q
 from .models import Ruta
-from .serializers import RutaDetailSerializer
+from .serializers import RutaDetailSerializer, RutaAdminCreateSerializer
 from common.permissions import IsSuperAdmin, IsAdminLocalOrSuperAdmin
-from apps.admin_management.models import AdminRutaPermiso
+from apps.admin_management.models import AdminRutaPermiso, AdminMunicipioPermiso
 
 
 class AdminRutaViewSet(viewsets.ModelViewSet):
     """Admin ViewSet for route management"""
 
-    queryset = Ruta.objects.all()
-    serializer_class = RutaDetailSerializer
     permission_classes = [IsAuthenticated, IsAdminLocalOrSuperAdmin]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get_queryset(self):
+        """Filter routes based on admin permissions"""
+        user = self.request.user
+        
+        # Super admins see all routes
+        if user.role == 'SUPER_ADMIN':
+            return Ruta.objects.all()
+        
+        # Local admins only see routes in their assigned municipalities
+        municipios_permitidos = AdminMunicipioPermiso.objects.filter(
+            admin=user
+        ).values_list('municipio', flat=True)
+        
+        if municipios_permitidos:
+            # Show routes where origin OR destination is in allowed municipalities
+            return Ruta.objects.filter(
+                Q(municipio_origen__in=municipios_permitidos) |
+                Q(municipio_destino__in=municipios_permitidos)
+            )
+        
+        # Fallback to route-specific permissions if no municipality permissions
+        rutas_permitidas = AdminRutaPermiso.objects.filter(
+            admin=user
+        ).values_list('ruta_id', flat=True)
+        
+        return Ruta.objects.filter(id__in=rutas_permitidas)
+
+    def get_serializer_class(self):
+        """Use different serializers for create/update vs read"""
+        if self.action in ["create", "update", "partial_update"]:
+            return RutaAdminCreateSerializer
+        return RutaDetailSerializer
 
     def get_permissions(self):
         """Override permissions based on action"""

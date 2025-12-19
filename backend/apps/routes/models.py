@@ -29,6 +29,20 @@ class Ruta(UUIDModelMixin, TimeStampedModelMixin):
         default=dict,
         help_text="JSON with es, en, fr translations",
     )
+    municipio_origen = models.CharField(
+        _("municipio origen"),
+        max_length=100,
+        blank=True,
+        default="",
+        help_text="Origin municipality/town",
+    )
+    municipio_destino = models.CharField(
+        _("municipio destino"),
+        max_length=100,
+        blank=True,
+        default="",
+        help_text="Destination municipality/town",
+    )
     distancia_km = models.FloatField(_("distancia en km"))
     duracion_horas = models.FloatField(_("duración en horas"))
     dificultad_i18n = models.JSONField(
@@ -47,6 +61,13 @@ class Ruta(UUIDModelMixin, TimeStampedModelMixin):
         null=True,
         blank=True,
         help_text="Array of [lat, lng] coordinates for the trail path",
+    )
+    kmz_file = models.FileField(
+        _("KMZ file"),
+        upload_to="rutas/kmz/",
+        null=True,
+        blank=True,
+        help_text="KMZ file containing trail coordinates",
     )
 
     class Meta:

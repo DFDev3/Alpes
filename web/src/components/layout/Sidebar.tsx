@@ -10,7 +10,8 @@ import {
   Menu,
   X,
   LogOut,
-  ChevronLeft
+  ChevronLeft,
+  MapPin
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -22,6 +23,7 @@ interface SidebarProps {
 const navigationItems = [
   { name: 'Dashboard', icon: LayoutDashboard, path: '/dashboard', roles: ['SUPER_ADMIN', 'ADMIN_LOCAL'] },
   { name: 'Rutas', icon: Map, path: '/rutas', roles: ['SUPER_ADMIN', 'ADMIN_LOCAL'] },
+  { name: 'Municipios', icon: MapPin, path: '/municipios', roles: ['SUPER_ADMIN', 'ADMIN_LOCAL'] },
   { name: 'Alertas', icon: AlertTriangle, path: '/alertas', roles: ['SUPER_ADMIN', 'ADMIN_LOCAL'] },
   { name: 'Experiencias', icon: MessageSquare, path: '/experiencias', roles: ['SUPER_ADMIN', 'ADMIN_LOCAL'] },
   { name: 'Usuarios', icon: Users, path: '/usuarios', roles: ['SUPER_ADMIN'] },
