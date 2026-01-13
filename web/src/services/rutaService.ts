@@ -147,3 +147,64 @@ export const getRutaDetail = async (rutaId: string): Promise<any> => {
 export const deleteRuta = async (rutaId: string): Promise<void> => {
   await axios.delete(`${API_BASE_URL}/admin/rutas/${rutaId}/`);
 };
+
+/**
+ * Get municipios with statistics from routes
+ */
+export interface MunicipioData {
+  nombre: string;
+  rutasOrigen: number;
+  rutasDestino: number;
+  totalRutas: number;
+  distanciaTotal: number;
+}
+
+export const getMunicipiosFromRutas = async (): Promise<MunicipioData[]> => {
+  const rutas = await getRutas();
+  
+  // Extract unique municipios
+  const municipiosMap = new Map<string, MunicipioData>();
+  
+  rutas.forEach((ruta: any) => {
+    const origen = ruta.municipio_origen;
+    const destino = ruta.municipio_destino;
+    
+    // Process origin municipio
+    if (origen) {
+      if (!municipiosMap.has(origen)) {
+        municipiosMap.set(origen, {
+          nombre: origen,
+          rutasOrigen: 0,
+          rutasDestino: 0,
+          totalRutas: 0,
+          distanciaTotal: 0,
+        });
+      }
+      const municipio = municipiosMap.get(origen)!;
+      municipio.rutasOrigen += 1;
+      municipio.totalRutas += 1;
+      municipio.distanciaTotal += ruta.distancia_km || 0;
+    }
+    
+    // Process destination municipio
+    if (destino) {
+      if (!municipiosMap.has(destino)) {
+        municipiosMap.set(destino, {
+          nombre: destino,
+          rutasOrigen: 0,
+          rutasDestino: 0,
+          totalRutas: 0,
+          distanciaTotal: 0,
+        });
+      }
+      const municipio = municipiosMap.get(destino)!;
+      municipio.rutasDestino += 1;
+      municipio.totalRutas += 1;
+      municipio.distanciaTotal += ruta.distancia_km || 0;
+    }
+  });
+  
+  return Array.from(municipiosMap.values()).sort((a, b) => 
+    a.nombre.localeCompare(b.nombre)
+  );
+};

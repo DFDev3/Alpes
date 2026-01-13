@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   MapPin, 
-  TrendingUp, 
   Route as RouteIcon,
   ArrowRight,
   BarChart3,
-  Map
+  Map as MapIcon,
+  Loader2
 } from 'lucide-react';
 import { 
   Card, 
@@ -23,77 +23,27 @@ import {
   TableHeader, 
   TableRow 
 } from '@/components/ui/table';
+import { getRutas } from '@/services/rutaService';
 
-// Mock data - en producción vendría del backend
-const municipios = [
-  'Zapatoca',
-  'La Fuente',
-  'Guane',
-  'Barichara',
-  'Villanueva',
-  'Jordán',
-  'Los Santos',
-  'Aratoca',
-  'San Miguel',
-  'Laguna',
-  'Molagavita',
-  'Cepitá',
-  'El Pescadero',
-  'La Mesa',
-];
+interface Ruta {
+  ruta_id: string;
+  nombre_i18n: {
+    es: string;
+    en: string;
+    fr: string;
+  };
+  municipio_origen: string;
+  municipio_destino: string;
+  dificultad_i18n: {
+    es: string;
+    en: string;
+    fr: string;
+  };
+  distancia_km: number;
+  duracion_horas: number;
+  imagen_portada_url?: string;
+}
 
-const mockRutas = [
-  {
-    id: 'r1',
-    nombre: 'Zapatoca - La Fuente',
-    origen: 'Zapatoca',
-    destino: 'La Fuente',
-    dificultad: 'MODERADA',
-    distancia: 20.0,
-    duracion: 6.5,
-    estado: 'Activa',
-  },
-  {
-    id: 'r2',
-    nombre: 'La Fuente - Guane',
-    origen: 'La Fuente',
-    destino: 'Guane',
-    dificultad: 'MODERADA',
-    distancia: 13.8,
-    duracion: 5.0,
-    estado: 'Activa',
-  },
-  {
-    id: 'r3',
-    nombre: 'Guane - Barichara',
-    origen: 'Guane',
-    destino: 'Barichara',
-    dificultad: 'FACIL',
-    distancia: 5.4,
-    duracion: 2.0,
-    estado: 'Activa',
-  },
-  {
-    id: 'r4',
-    nombre: 'Barichara - Villanueva',
-    origen: 'Barichara',
-    destino: 'Villanueva',
-    dificultad: 'MODERADA',
-    distancia: 18.2,
-    duracion: 5.5,
-    estado: 'Activa',
-  },
-  {
-    id: 'r5',
-    nombre: 'Villanueva - Jordán',
-    origen: 'Villanueva',
-    destino: 'Jordán',
-    dificultad: 'DIFICIL',
-    distancia: 15.6,
-    duracion: 6.0,
-    estado: 'Activa',
-  },
-];
 
 interface MunicipioStats {
   nombre: string;
@@ -101,45 +51,130 @@ interface MunicipioStats {
   rutasDestino: number;
   totalRutas: number;
   distanciaTotal: number;
-  dificultadPromedio: string;
 }
 
-const getMunicipioStats = (municipio: string): MunicipioStats => {
-  const rutasOrigen = mockRutas.filter(r => r.origen === municipio);
-  const rutasDestino = mockRutas.filter(r => r.destino === municipio);
-  const totalRutas = rutasOrigen.length + rutasDestino.length;
-  const distanciaTotal = [...rutasOrigen, ...rutasDestino].reduce((sum, r) => sum + r.distancia, 0);
-
-  return {
-    nombre: municipio,
-    rutasOrigen: rutasOrigen.length,
-    rutasDestino: rutasDestino.length,
-    totalRutas,
-    distanciaTotal,
-    dificultadPromedio: 'Moderada',
-  };
-};
-
 const getDificultadColor = (dificultad: string) => {
-  switch (dificultad) {
-    case 'FACIL':
-      return 'bg-green-100 text-green-800';
-    case 'MODERADA':
-      return 'bg-orange-100 text-orange-800';
-    case 'DIFICIL':
-      return 'bg-red-100 text-red-800';
-    default:
-      return 'bg-slate-100 text-slate-800';
+  const dificultadLower = dificultad.toLowerCase();
+  if (dificultadLower.includes('fácil') || dificultadLower.includes('facil')) {
+    return 'bg-green-100 text-green-800';
   }
+  if (dificultadLower.includes('moderada') || dificultadLower.includes('moderate')) {
+    return 'bg-orange-100 text-orange-800';
+  }
+  if (dificultadLower.includes('difícil') || dificultadLower.includes('dificil') || dificultadLower.includes('difficult')) {
+    return 'bg-red-100 text-red-800';
+  }
+  return 'bg-slate-100 text-slate-800';
 };
 
 export const Municipios: React.FC = () => {
   const [selectedMunicipio, setSelectedMunicipio] = useState<string | null>(null);
+  const [municipios, setMunicipios] = useState<MunicipioStats[]>([]);
+  const [rutas, setRutas] = useState<Ruta[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const municipioStats = selectedMunicipio ? getMunicipioStats(selectedMunicipio) : null;
+  // Fetch rutas and calculate municipios data
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        setLoading(true);
+        const rutasData = await getRutas();
+        setRutas(rutasData);
+
+        // Calculate municipios statistics
+        const municipiosMap: Map<string, MunicipioStats> = new Map();
+        
+        rutasData.forEach((ruta: Ruta) => {
+          const origen = ruta.municipio_origen;
+          const destino = ruta.municipio_destino;
+          
+          // Process origin municipio
+          if (origen) {
+            if (!municipiosMap.has(origen)) {
+              municipiosMap.set(origen, {
+                nombre: origen,
+                rutasOrigen: 0,
+                rutasDestino: 0,
+                totalRutas: 0,
+                distanciaTotal: 0,
+              });
+            }
+            const municipio = municipiosMap.get(origen)!;
+            municipio.rutasOrigen += 1;
+            municipio.totalRutas += 1;
+            municipio.distanciaTotal += ruta.distancia_km || 0;
+          }
+          
+          // Process destination municipio
+          if (destino) {
+            if (!municipiosMap.has(destino)) {
+              municipiosMap.set(destino, {
+                nombre: destino,
+                rutasOrigen: 0,
+                rutasDestino: 0,
+                totalRutas: 0,
+                distanciaTotal: 0,
+              });
+            }
+            const municipio = municipiosMap.get(destino)!;
+            municipio.rutasDestino += 1;
+            municipio.totalRutas += 1;
+            municipio.distanciaTotal += ruta.distancia_km || 0;
+          }
+        });
+        
+        const municipiosList = Array.from(municipiosMap.values()).sort((a: MunicipioStats, b: MunicipioStats) => 
+          a.nombre.localeCompare(b.nombre)
+        );
+        
+        setMunicipios(municipiosList);
+        setError(null);
+      } catch (err) {
+        console.error('Error fetching data:', err);
+        setError('Error al cargar los datos. Por favor, intenta de nuevo.');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, []);
+
+  const municipioStats = selectedMunicipio 
+    ? municipios.find(m => m.nombre === selectedMunicipio) || null 
+    : null;
+    
   const rutasRelacionadas = selectedMunicipio
-    ? mockRutas.filter(r => r.origen === selectedMunicipio || r.destino === selectedMunicipio)
+    ? rutas.filter(r => r.municipio_origen === selectedMunicipio || r.municipio_destino === selectedMunicipio)
     : [];
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-96">
+        <div className="text-center">
+          <Loader2 className="w-12 h-12 mx-auto text-primary-600 animate-spin mb-4" />
+          <p className="text-slate-500">Cargando municipios...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex items-center justify-center h-96">
+        <div className="text-center">
+          <p className="text-red-500 mb-2">{error}</p>
+          <button 
+            onClick={() => window.location.reload()} 
+            className="text-primary-600 hover:underline"
+          >
+            Reintentar
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -164,13 +199,12 @@ export const Municipios: React.FC = () => {
           <CardContent>
             <div className="space-y-2 max-h-[600px] overflow-y-auto">
               {municipios.map((municipio) => {
-                const stats = getMunicipioStats(municipio);
-                const isSelected = selectedMunicipio === municipio;
+                const isSelected = selectedMunicipio === municipio.nombre;
                 
                 return (
                   <button
-                    key={municipio}
-                    onClick={() => setSelectedMunicipio(municipio)}
+                    key={municipio.nombre}
+                    onClick={() => setSelectedMunicipio(municipio.nombre)}
                     className={`w-full text-left p-3 rounded-lg border transition-all ${
                       isSelected
                         ? 'border-primary-600 bg-primary-50'
@@ -181,15 +215,15 @@ export const Municipios: React.FC = () => {
                       <div className="flex items-center space-x-2">
                         <MapPin className={`w-4 h-4 ${isSelected ? 'text-primary-600' : 'text-slate-400'}`} />
                         <span className={`font-medium ${isSelected ? 'text-primary-900' : 'text-slate-900'}`}>
-                          {municipio}
+                          {municipio.nombre}
                         </span>
                       </div>
-                      <Badge variant={stats.totalRutas > 0 ? 'success' : 'secondary'}>
-                        {stats.totalRutas}
+                      <Badge variant={municipio.totalRutas > 0 ? 'success' : 'secondary'}>
+                        {municipio.totalRutas}
                       </Badge>
                     </div>
                     <p className="text-xs text-slate-500 ml-6">
-                      {stats.distanciaTotal.toFixed(1)} km total
+                      {municipio.distanciaTotal.toFixed(1)} km total
                     </p>
                   </button>
                 );
@@ -204,7 +238,7 @@ export const Municipios: React.FC = () => {
             <Card>
               <CardContent className="pt-6">
                 <div className="text-center py-12">
-                  <Map className="w-16 h-16 mx-auto text-slate-300 mb-4" />
+                  <MapIcon className="w-16 h-16 mx-auto text-slate-300 mb-4" />
                   <h3 className="text-lg font-medium text-slate-900 mb-2">
                     Selecciona un Municipio
                   </h3>
@@ -324,28 +358,27 @@ export const Municipios: React.FC = () => {
                       </TableHeader>
                       <TableBody>
                         {rutasRelacionadas.map((ruta) => (
-                          <TableRow key={ruta.id}>
+                          <TableRow key={ruta.ruta_id}>
                             <TableCell>
                               <div className="flex items-center space-x-2">
                                 <span className="font-medium text-slate-900">
-                                  {ruta.origen}
+                                  {ruta.municipio_origen}
                                 </span>
                                 <ArrowRight className="w-4 h-4 text-slate-400" />
                                 <span className="font-medium text-slate-900">
-                                  {ruta.destino}
+                                  {ruta.municipio_destino}
                                 </span>
                               </div>
                             </TableCell>
                             <TableCell>
-                              <Badge className={getDificultadColor(ruta.dificultad)}>
-                                {ruta.dificultad === 'FACIL' ? 'Fácil' : 
-                                 ruta.dificultad === 'MODERADA' ? 'Moderada' : 'Difícil'}
+                              <Badge className={getDificultadColor(ruta.dificultad_i18n.es)}>
+                                {ruta.dificultad_i18n.es}
                               </Badge>
                             </TableCell>
-                            <TableCell>{ruta.distancia} km</TableCell>
-                            <TableCell>{ruta.duracion} hrs</TableCell>
+                            <TableCell>{ruta.distancia_km} km</TableCell>
+                            <TableCell>{ruta.duracion_horas} hrs</TableCell>
                             <TableCell>
-                              {ruta.origen === selectedMunicipio ? (
+                              {ruta.municipio_origen === selectedMunicipio ? (
                                 <Badge variant="success">Origen</Badge>
                               ) : (
                                 <Badge variant="default">Destino</Badge>
