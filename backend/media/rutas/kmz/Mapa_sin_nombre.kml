@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2" xmlns:kml="http://www.opengis.net/kml/2.2" xmlns:atom="http://www.w3.org/2005/Atom">
+<Document>
+	<name>Mapa sin nombre</name>
+	<gx:CascadingStyle kml:id="__managed_style_380B8E83213CEE563B4F">
+		<Style>
+			<IconStyle>
+				<scale>1.2</scale>
+				<Icon>
+					<href>https://earth.google.com/earth/document/icon?color=1976d2&amp;id=2000&amp;scale=4</href>
+				</Icon>
+				<hotSpot x="64" y="128" xunits="pixels" yunits="insetPixels"/>
+			</IconStyle>
+			<LabelStyle>
+			</LabelStyle>
+			<LineStyle>
+				<color>ff2dc0fb</color>
+				<width>6</width>
+			</LineStyle>
+			<PolyStyle>
+				<color>40ffffff</color>
+			</PolyStyle>
+			<BalloonStyle>
+				<displayMode>hide</displayMode>
+			</BalloonStyle>
+		</Style>
+	</gx:CascadingStyle>
+	<gx:CascadingStyle kml:id="__managed_style_28B1CC00B13CEE563B4F">
+		<Style>
+			<IconStyle>
+				<Icon>
+					<href>https://earth.google.com/earth/document/icon?color=1976d2&amp;id=2000&amp;scale=4</href>
+				</Icon>
+				<hotSpot x="64" y="128" xunits="pixels" yunits="insetPixels"/>
+			</IconStyle>
+			<LabelStyle>
+			</LabelStyle>
+			<LineStyle>
+				<color>ff2dc0fb</color>
+				<width>4</width>
+			</LineStyle>
+			<PolyStyle>
+				<color>40ffffff</color>
+			</PolyStyle>
+			<BalloonStyle>
+				<displayMode>hide</displayMode>
+			</BalloonStyle>
+		</Style>
+	</gx:CascadingStyle>
+	<StyleMap id="__managed_style_18D8FF74C93CEE563B4F">
+		<Pair>
+			<key>normal</key>
+			<styleUrl>#__managed_style_28B1CC00B13CEE563B4F</styleUrl>
+		</Pair>
+		<Pair>
+			<key>highlight</key>
+			<styleUrl>#__managed_style_380B8E83213CEE563B4F</styleUrl>
+		</Pair>
+	</StyleMap>
+	<Placemark id="0C7545F1D53CEE563B4C">
+		<name>Ruta Prueba</name>
+		<LookAt>
+			<longitude>-73.42758140443058</longitude>
+			<latitude>6.227123741774309</latitude>
+			<altitude>1324.015356855996</altitude>
+			<heading>359.3247548163915</heading>
+			<tilt>0</tilt>
+			<gx:fovy>35</gx:fovy>
+			<range>4762.221238668426</range>
+			<altitudeMode>absolute</altitudeMode>
+		</LookAt>
+		<styleUrl>#__managed_style_18D8FF74C93CEE563B4F</styleUrl>
+		<LineString>
+			<coordinates>
+				-73.43205028590344,6.232245478539931,0 -73.43095541930961,6.232159468963375,0 -73.42995609556736,6.232144864461587,0 -73.42895677188076,6.232130258078864,0 -73.42851362581588,6.232198335282916,0 -73.42807047963602,6.232266412117089,0 -73.42762733334115,6.23233448858138,0 -73.42718418693129,6.232402564675783,0 -73.42641805337847,6.232507897396984,0 -73.42591224083974,6.232535608220743,0 -73.42464029410309,6.232668648718328,0 -73.42426138269852,6.232747219947383,0 -73.42388247118045,6.232825790905995,0 -73.42350355954888,6.232904361594158,0 -73.42312464780382,6.232982932011871,0 -73.42256973135953,6.233087687118132,0 -73.42201481469365,6.233192441644323,0 -73.42145989780614,6.233297195590431,0 -73.42090498069702,6.233401948956449,0 -73.42056637312858,6.233900328943714,0 -73.42022776491669,6.23439870871497,0 -73.41988915606129,6.234897088270197,0 -73.41955054656232,6.235395467609374,0 
+			</coordinates>
+		</LineString>
+	</Placemark>
+</Document>
+</kml>

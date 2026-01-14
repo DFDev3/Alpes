@@ -3,7 +3,7 @@ import { Outlet } from 'react-router-dom';
 import Sidebar from './Sidebar';
 
 interface AdminLayoutProps {
-  userRole?: 'SUPER_ADMIN' | 'ADMIN_LOCAL';
+  userRole?: 'SUPER_ADMIN' | 'ADMIN_MUNICIPIO' | 'TURISTA';
   userName?: string;
 }
 

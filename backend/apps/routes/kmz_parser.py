@@ -31,14 +31,23 @@ class KmzParser:
         return coordinates
 
     def _extract_kml(self) -> str:
-        """Extract KML content from KMZ archive"""
+        """Extract KML content from KMZ archive or read KML directly"""
         try:
             # Read file content
             self.kmz_file.seek(0)
-            kmz_bytes = self.kmz_file.read()
+            file_bytes = self.kmz_file.read()
+            
+            # Check if it's a KML file (starts with XML declaration or <kml>)
+            try:
+                file_text = file_bytes.decode('utf-8')
+                if file_text.strip().startswith('<?xml') or '<kml' in file_text[:200]:
+                    # It's a KML file, return directly
+                    return file_text
+            except UnicodeDecodeError:
+                pass  # Not a text file, assume it's KMZ
 
             # KMZ is a ZIP archive
-            with zipfile.ZipFile(io.BytesIO(kmz_bytes), 'r') as kmz:
+            with zipfile.ZipFile(io.BytesIO(file_bytes), 'r') as kmz:
                 # Find KML file (usually doc.kml or *.kml)
                 kml_files = [f for f in kmz.namelist() if f.endswith('.kml')]
 

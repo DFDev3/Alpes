@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import React, { useState, useContext } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { 
   LayoutDashboard, 
   Map, 
@@ -14,33 +14,43 @@ import {
   MapPin
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { clearAuth } from '@/services/authService';
+import { AuthContext } from '@/App';
 
 interface SidebarProps {
-  userRole?: 'SUPER_ADMIN' | 'ADMIN_LOCAL';
+  userRole?: 'SUPER_ADMIN' | 'ADMIN_MUNICIPIO' | 'TURISTA';
   userName?: string;
 }
 
 const navigationItems = [
-  { name: 'Dashboard', icon: LayoutDashboard, path: '/dashboard', roles: ['SUPER_ADMIN', 'ADMIN_LOCAL'] },
-  { name: 'Rutas', icon: Map, path: '/rutas', roles: ['SUPER_ADMIN', 'ADMIN_LOCAL'] },
-  { name: 'Municipios', icon: MapPin, path: '/municipios', roles: ['SUPER_ADMIN', 'ADMIN_LOCAL'] },
-  { name: 'Alertas', icon: AlertTriangle, path: '/alertas', roles: ['SUPER_ADMIN', 'ADMIN_LOCAL'] },
-  { name: 'Experiencias', icon: MessageSquare, path: '/experiencias', roles: ['SUPER_ADMIN', 'ADMIN_LOCAL'] },
+  { name: 'Dashboard', icon: LayoutDashboard, path: '/dashboard', roles: ['SUPER_ADMIN', 'ADMIN_MUNICIPIO'] },
+  { name: 'Rutas', icon: Map, path: '/rutas', roles: ['SUPER_ADMIN', 'ADMIN_MUNICIPIO'] },
+  { name: 'Municipios', icon: MapPin, path: '/municipios', roles: ['SUPER_ADMIN', 'ADMIN_MUNICIPIO'] },
+  { name: 'Alertas', icon: AlertTriangle, path: '/alertas', roles: ['SUPER_ADMIN', 'ADMIN_MUNICIPIO'] },
+  { name: 'Experiencias', icon: MessageSquare, path: '/experiencias', roles: ['SUPER_ADMIN', 'ADMIN_MUNICIPIO'] },
   { name: 'Usuarios', icon: Users, path: '/usuarios', roles: ['SUPER_ADMIN'] },
-  { name: 'Reportes', icon: FileText, path: '/reportes', roles: ['SUPER_ADMIN', 'ADMIN_LOCAL'] },
+  { name: 'Reportes', icon: FileText, path: '/reportes', roles: ['SUPER_ADMIN', 'ADMIN_MUNICIPIO'] },
 ];
 
 export const Sidebar: React.FC<SidebarProps> = ({ 
-  userRole = 'ADMIN_LOCAL', 
+  userRole = 'ADMIN_MUNICIPIO', 
   userName = 'Admin Usuario' 
 }) => {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
+  const { setIsAuthenticated } = useContext(AuthContext);
 
   const filteredNav = navigationItems.filter(item => 
     item.roles.includes(userRole)
   );
+
+  const handleLogout = () => {
+    clearAuth();
+    setIsAuthenticated(false);
+    navigate('/login');
+  };
 
   const SidebarContent = () => (
     <div className="flex flex-col h-full bg-primary-800 text-white">
@@ -82,7 +92,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium truncate">{userName}</p>
               <p className="text-xs text-primary-300">
-                {userRole === 'SUPER_ADMIN' ? 'Super Administrador' : 'Admin Local'}
+                {userRole === 'SUPER_ADMIN' ? 'Super Administrador' : userRole === 'ADMIN_MUNICIPIO' ? 'Admin Municipio' : 'Turista'}
               </p>
             </div>
           )}
@@ -120,6 +130,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Logout */}
       <div className="p-4 border-t border-primary-700">
         <button
+          onClick={handleLogout}
           className={cn(
             "flex items-center space-x-3 px-4 py-3 w-full rounded-lg transition-colors text-primary-100 hover:bg-primary-700",
             collapsed && "justify-center"

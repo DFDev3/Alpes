@@ -35,11 +35,25 @@ class RutaListSerializer(serializers.ModelSerializer):
         ]
 
     def get_imagen_portada_url(self, obj):
+        """Get the banner image URL with full domain"""
         portada = obj.imagenes.filter(orden=0).first()
         if portada:
+            request = self.context.get('request')
+            if request and portada.imagen_url:
+                # Build full URL if it's a relative path
+                if portada.imagen_url.startswith('/'):
+                    return request.build_absolute_uri(portada.imagen_url)
+                return portada.imagen_url
             return portada.imagen_url
         primera_imagen = obj.imagenes.first()
-        return primera_imagen.imagen_url if primera_imagen else None
+        if primera_imagen:
+            request = self.context.get('request')
+            if request and primera_imagen.imagen_url:
+                if primera_imagen.imagen_url.startswith('/'):
+                    return request.build_absolute_uri(primera_imagen.imagen_url)
+                return primera_imagen.imagen_url
+            return primera_imagen.imagen_url
+        return None
 
 
 class RutaDetailSerializer(serializers.ModelSerializer):
@@ -266,11 +280,11 @@ class RutaAdminCreateSerializer(serializers.ModelSerializer):
         return instance
 
     def validate_kmz_file(self, value):
-        """Validate KMZ file"""
+        """Validate KMZ/KML file"""
         if value:
             # Check file extension
-            if not value.name.lower().endswith('.kmz'):
-                raise serializers.ValidationError("File must be a .kmz file")
+            if not (value.name.lower().endswith('.kmz') or value.name.lower().endswith('.kml')):
+                raise serializers.ValidationError("File must be a .kmz or .kml file")
 
             # Check file size (max 10MB)
             if value.size > 10 * 1024 * 1024:

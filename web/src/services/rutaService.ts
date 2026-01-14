@@ -1,7 +1,7 @@
 /**
  * API Service for Rutas (Routes)
  */
-import axios from 'axios';
+import apiClient from './axiosConfig';
 
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || 'http://127.0.0.1:8000/api/v1';
 
@@ -72,13 +72,7 @@ export const createRuta = async (data: RutaFormData): Promise<any> => {
     formData.append('elevacion_image', data.elevacion_image);
   }
 
-  const response = await axios.post(`${API_BASE_URL}/admin/rutas/`, formData, {
-    headers: {
-      'Content-Type': 'multipart/form-data',
-      // TODO: Add authentication token
-      // 'Authorization': `Bearer ${getAuthToken()}`
-    },
-  });
+  const response = await apiClient.post('/admin/rutas/', formData);
 
   return response.data;
 };
@@ -116,11 +110,7 @@ export const updateRuta = async (rutaId: string, data: RutaFormData): Promise<an
     formData.append('elevacion_image', data.elevacion_image);
   }
 
-  const response = await axios.put(`${API_BASE_URL}/admin/rutas/${rutaId}/`, formData, {
-    headers: {
-      'Content-Type': 'multipart/form-data',
-    },
-  });
+  const response = await apiClient.put(`/admin/rutas/${rutaId}/`, formData);
 
   return response.data;
 };
@@ -129,7 +119,7 @@ export const updateRuta = async (rutaId: string, data: RutaFormData): Promise<an
  * Get all routes (public endpoint)
  */
 export const getRutas = async (): Promise<any[]> => {
-  const response = await axios.get(`${API_BASE_URL}/rutas/`);
+  const response = await apiClient.get('/rutas/');
   return response.data;
 };
 
@@ -137,7 +127,7 @@ export const getRutas = async (): Promise<any[]> => {
  * Get route details
  */
 export const getRutaDetail = async (rutaId: string): Promise<any> => {
-  const response = await axios.get(`${API_BASE_URL}/rutas/${rutaId}/`);
+  const response = await apiClient.get(`/rutas/${rutaId}/`);
   return response.data;
 };
 
@@ -145,7 +135,7 @@ export const getRutaDetail = async (rutaId: string): Promise<any> => {
  * Delete a route (SUPER_ADMIN only)
  */
 export const deleteRuta = async (rutaId: string): Promise<void> => {
-  await axios.delete(`${API_BASE_URL}/admin/rutas/${rutaId}/`);
+  await apiClient.delete(`/admin/rutas/${rutaId}/`);
 };
 
 /**

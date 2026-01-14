@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Plus, 
   Search, 
@@ -45,38 +45,26 @@ import {
   TabsList,
   TabsTrigger,
 } from '@/components/ui/tabs';
-import { createRuta, RutaFormData } from '@/services/rutaService';
+import { createRuta, getRutas, RutaFormData } from '@/services/rutaService';
 
-// Mock data
-const mockRutas = [
-  {
-    id: 'r1',
-    nombre: 'Ruta de los Santos',
-    municipio: 'Zapatoca',
-    dificultad: 'DIFICIL',
-    distancia: 12.5,
-    duracion: 4.5,
-    estado: 'Activa',
-  },
-  {
-    id: 'r2',
-    nombre: 'Camino Real',
-    municipio: 'Barichara',
-    dificultad: 'MODERADA',
-    distancia: 8.2,
-    duracion: 3.0,
-    estado: 'Activa',
-  },
-  {
-    id: 'r3',
-    nombre: 'Sendero El Bosque',
-    municipio: 'San Gil',
-    dificultad: 'FACIL',
-    distancia: 5.0,
-    duracion: 2.0,
-    estado: 'Activa',
-  },
-];
+interface Ruta {
+  ruta_id: string;
+  nombre_i18n: {
+    es: string;
+    en: string;
+    fr: string;
+  };
+  municipio_origen: string;
+  municipio_destino: string;
+  dificultad_i18n: {
+    es: string;
+    en: string;
+    fr: string;
+  };
+  distancia_km: number;
+  duracion_horas: number;
+  imagen_portada_url?: string;
+}
 
 interface RutaFormModalProps {
   isOpen: boolean;
@@ -93,19 +81,19 @@ const RutaFormModal: React.FC<RutaFormModalProps> = ({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState(false);
 
-  // Form state
+  // Form state with mock data for testing
   const [formData, setFormData] = useState({
-    nombre_es: '',
-    nombre_en: '',
-    nombre_fr: '',
-    descripcion_es: '',
-    descripcion_en: '',
-    descripcion_fr: '',
-    municipio_origen: '',
-    municipio_destino: '',
-    dificultad_es: '',
-    distancia_km: '',
-    duracion_horas: '',
+    nombre_es: 'Camino de Prueba',
+    nombre_en: 'Test Trail',
+    nombre_fr: 'Sentier de Test',
+    descripcion_es: 'Esta es una ruta de prueba para el sistema. Un hermoso camino que conecta dos municipios.',
+    descripcion_en: 'This is a test route for the system. A beautiful trail connecting two municipalities.',
+    descripcion_fr: 'Ceci est un itinéraire de test pour le système. Un beau sentier reliant deux municipalités.',
+    municipio_origen: 'Barichara',
+    municipio_destino: 'Guane',
+    dificultad_es: 'MODERADA',
+    distancia_km: '8.5',
+    duracion_horas: '3.5',
   });
 
   // File state
@@ -113,6 +101,20 @@ const RutaFormModal: React.FC<RutaFormModalProps> = ({
   const [bannerImage, setBannerImage] = useState<File | null>(null);
   const [mapaImage, setMapaImage] = useState<File | null>(null);
   const [elevacionImage, setElevacionImage] = useState<File | null>(null);
+
+  // Services state
+  const [servicios, setServicios] = useState<Array<{
+    nombre: string;
+    tipo: string;
+    latitud: string;
+    longitud: string;
+  }>>([]);
+  const [newServicio, setNewServicio] = useState({
+    nombre: '',
+    tipo: 'POLICIA',
+    latitud: '',
+    longitud: ''
+  });
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -138,7 +140,7 @@ const RutaFormModal: React.FC<RutaFormModalProps> = ({
       return 'Por favor ingrese una duración válida';
     }
     if (!kmzFile) {
-      return 'Por favor suba el archivo KMZ con las coordenadas de la ruta';
+      return 'Por favor suba el archivo KMZ o KML con las coordenadas de la ruta';
     }
     if (!bannerImage || !mapaImage || !elevacionImage) {
       return 'Por favor suba las 3 imágenes requeridas (Banner, Mapa, Elevación)';
@@ -198,13 +200,19 @@ const RutaFormModal: React.FC<RutaFormModalProps> = ({
       setTimeout(() => {
         onSuccess?.();
         onClose();
-        // Reset form
+        // Reset form to mock data
         setFormData({
-          nombre_es: '', nombre_en: '', nombre_fr: '',
-          descripcion_es: '', descripcion_en: '', descripcion_fr: '',
-          municipio_origen: '', municipio_destino: '',
-          dificultad_es: '',
-          distancia_km: '', duracion_horas: '',
+          nombre_es: 'Camino de Prueba',
+          nombre_en: 'Test Trail',
+          nombre_fr: 'Sentier de Test',
+          descripcion_es: 'Esta es una ruta de prueba para el sistema. Un hermoso camino que conecta dos municipios.',
+          descripcion_en: 'This is a test route for the system. A beautiful trail connecting two municipalities.',
+          descripcion_fr: 'Ceci est un itinéraire de test pour le système. Un beau sentier reliant deux municipalités.',
+          municipio_origen: 'Barichara',
+          municipio_destino: 'Guane',
+          dificultad_es: 'MODERADA',
+          distancia_km: '8.5',
+          duracion_horas: '3.5',
         });
         setKmzFile(null);
         setBannerImage(null);
@@ -214,6 +222,9 @@ const RutaFormModal: React.FC<RutaFormModalProps> = ({
       }, 1500);
     } catch (error: any) {
       console.error('Error creating route:', error);
+      console.error('Response data:', error.response?.data);
+      console.error('Response status:', error.response?.status);
+      console.error('Response headers:', error.response?.headers);
       setSubmitError(error.response?.data?.detail || 'Error al crear la ruta. Por favor intente nuevamente.');
     } finally {
       setIsSubmitting(false);
@@ -234,7 +245,7 @@ const RutaFormModal: React.FC<RutaFormModalProps> = ({
           <TabsList className="grid w-full grid-cols-4">
             <TabsTrigger value="general">General</TabsTrigger>
             <TabsTrigger value="multimedia">Multimedia</TabsTrigger>
-            <TabsTrigger value="mapa">Mapa y Servicios</TabsTrigger>
+            <TabsTrigger value="mapa">Servicios</TabsTrigger>
             <TabsTrigger value="conectividad">Conectividad</TabsTrigger>
           </TabsList>
 
@@ -278,51 +289,55 @@ const RutaFormModal: React.FC<RutaFormModalProps> = ({
                 <label className="text-sm font-medium text-slate-700">
                   Municipio de Origen <span className="text-red-500">*</span>
                 </label>
-                <Select 
+                <Input 
+                  list="municipios-origen"
+                  placeholder="Escribe o selecciona un municipio"
                   value={formData.municipio_origen}
                   onChange={(e) => handleInputChange('municipio_origen', e.target.value)}
-                >
-                  <option value="">Seleccionar...</option>
-                  <option value="Zapatoca">Zapatoca</option>
-                  <option value="La Fuente">La Fuente</option>
-                  <option value="Guane">Guane</option>
-                  <option value="Barichara">Barichara</option>
-                  <option value="Villanueva">Villanueva</option>
-                  <option value="Jordán">Jordán</option>
-                  <option value="Los Santos">Los Santos</option>
-                  <option value="Aratoca">Aratoca</option>
-                  <option value="San Miguel">San Miguel</option>
-                  <option value="Laguna">Laguna</option>
-                  <option value="Molagavita">Molagavita</option>
-                  <option value="Cepitá">Cepitá</option>
-                  <option value="El Pescadero">El Pescadero</option>
-                  <option value="La Mesa">La Mesa</option>
-                </Select>
+                />
+                <datalist id="municipios-origen">
+                  <option value="Zapatoca" />
+                  <option value="La Fuente" />
+                  <option value="Guane" />
+                  <option value="Barichara" />
+                  <option value="Villanueva" />
+                  <option value="Jordán" />
+                  <option value="Los Santos" />
+                  <option value="Aratoca" />
+                  <option value="San Miguel" />
+                  <option value="Laguna" />
+                  <option value="Molagavita" />
+                  <option value="Cepitá" />
+                  <option value="El Pescadero" />
+                  <option value="La Mesa" />
+                </datalist>
               </div>
               <div className="space-y-2">
                 <label className="text-sm font-medium text-slate-700">
                   Municipio de Destino <span className="text-red-500">*</span>
                 </label>
-                <Select 
+                <Input 
+                  list="municipios-destino"
+                  placeholder="Escribe o selecciona un municipio"
                   value={formData.municipio_destino}
                   onChange={(e) => handleInputChange('municipio_destino', e.target.value)}
-                >
-                  <option value="">Seleccionar...</option>
-                  <option value="Zapatoca">Zapatoca</option>
-                  <option value="La Fuente">La Fuente</option>
-                  <option value="Guane">Guane</option>
-                  <option value="Barichara">Barichara</option>
-                  <option value="Villanueva">Villanueva</option>
-                  <option value="Jordán">Jordán</option>
-                  <option value="Los Santos">Los Santos</option>
-                  <option value="Aratoca">Aratoca</option>
-                  <option value="San Miguel">San Miguel</option>
-                  <option value="Laguna">Laguna</option>
-                  <option value="Molagavita">Molagavita</option>
-                  <option value="Cepitá">Cepitá</option>
-                  <option value="El Pescadero">El Pescadero</option>
-                  <option value="La Mesa">La Mesa</option>
-                </Select>
+                />
+                <datalist id="municipios-destino">
+                  <option value="Zapatoca" />
+                  <option value="La Fuente" />
+                  <option value="Guane" />
+                  <option value="Barichara" />
+                  <option value="Villanueva" />
+                  <option value="Jordán" />
+                  <option value="Los Santos" />
+                  <option value="Aratoca" />
+                  <option value="San Miguel" />
+                  <option value="Laguna" />
+                  <option value="Molagavita" />
+                  <option value="Cepitá" />
+                  <option value="El Pescadero" />
+                  <option value="La Mesa" />
+                </datalist>
               </div>
             </div>
 
@@ -513,7 +528,7 @@ const RutaFormModal: React.FC<RutaFormModalProps> = ({
                 </p>
                 <input
                   type="file"
-                  accept=".kmz"
+                  accept=".kmz,.kml"
                   className="hidden"
                   id="kmz-file-input"
                   onChange={(e) => {
@@ -532,58 +547,125 @@ const RutaFormModal: React.FC<RutaFormModalProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-slate-700">
-                  Vista Previa del Mapa
-                </label>
-                <div className="aspect-square bg-slate-100 rounded-xl flex items-center justify-center border-2 border-slate-200">
-                  <div className="text-center">
-                    <MapPin className="w-12 h-12 mx-auto text-slate-400 mb-2" />
-                    <p className="text-sm text-slate-600">Mapa Interactivo</p>
-                    <p className="text-xs text-slate-400">
-                      Se mostrará después de subir el KMZ
-                    </p>
-                  </div>
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mt-4">
+              <p className="text-sm text-blue-800">
+                <strong>Nota:</strong> Una vez subido el archivo KML/KMZ, las coordenadas de la ruta 
+                se procesarán automáticamente y se almacenarán en el sistema. El mapa interactivo 
+                y la gestión de servicios estarán disponibles en una versión futura.
+              </p>
+            </div>
+          </TabsContent>
+
+          {/* Tab 3: Servicios y Puntos de Interés */}
+          <TabsContent value="mapa" className="space-y-4">
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-4">
+              <p className="text-sm text-blue-800">
+                <strong>Servicios Opcionales:</strong> Puedes agregar puntos de interés como policía, 
+                hospitales, restaurantes, etc. Esta información ayudará a los turistas a planificar mejor su ruta.
+              </p>
+            </div>
+
+            {/* Add Service Form */}
+            <div className="border border-slate-200 rounded-lg p-4 space-y-4">
+              <h3 className="text-sm font-semibold text-slate-700">Agregar Nuevo Servicio</h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-slate-700">Nombre del Servicio</label>
+                  <Input 
+                    placeholder="Ej: Hospital Regional"
+                    value={newServicio.nombre}
+                    onChange={(e) => setNewServicio({ ...newServicio, nombre: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-slate-700">Tipo de Servicio</label>
+                  <Select
+                    value={newServicio.tipo}
+                    onChange={(e) => setNewServicio({ ...newServicio, tipo: e.target.value })}
+                  >
+                    <option value="POLICIA">Policía</option>
+                    <option value="HOSPITAL">Hospital/Centro de Salud</option>
+                    <option value="RESTAURANTE">Restaurante</option>
+                    <option value="HOTEL">Hotel/Hospedaje</option>
+                    <option value="GASOLINERA">Gasolinera</option>
+                    <option value="BANCO">Banco/ATM</option>
+                    <option value="TIENDA">Tienda/Supermercado</option>
+                    <option value="MIRADOR">Mirador</option>
+                    <option value="OTRO">Otro</option>
+                  </Select>
                 </div>
               </div>
-
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <label className="text-sm font-medium text-slate-700">
-                    Servicios y Puntos de Interés
-                  </label>
-                  <Button size="sm" className="bg-primary-600 hover:bg-primary-700">
-                    <Plus className="w-4 h-4 mr-1" />
-                    Añadir Pin
-                  </Button>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-slate-700">Latitud</label>
+                  <Input 
+                    type="number"
+                    step="0.000001"
+                    placeholder="Ej: 6.123456"
+                    value={newServicio.latitud}
+                    onChange={(e) => setNewServicio({ ...newServicio, latitud: e.target.value })}
+                  />
                 </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-slate-700">Longitud</label>
+                  <Input 
+                    type="number"
+                    step="0.000001"
+                    placeholder="Ej: -73.123456"
+                    value={newServicio.longitud}
+                    onChange={(e) => setNewServicio({ ...newServicio, longitud: e.target.value })}
+                  />
+                </div>
+              </div>
+              <Button
+                onClick={() => {
+                  if (newServicio.nombre && newServicio.latitud && newServicio.longitud) {
+                    setServicios([...servicios, { ...newServicio }]);
+                    setNewServicio({ nombre: '', tipo: 'POLICIA', latitud: '', longitud: '' });
+                  }
+                }}
+                disabled={!newServicio.nombre || !newServicio.latitud || !newServicio.longitud}
+                className="w-full"
+              >
+                <Plus className="w-4 h-4 mr-2" />
+                Agregar Servicio
+              </Button>
+            </div>
 
-                <div className="space-y-2 max-h-96 overflow-y-auto">
-                  {['Policía Zapatoca', 'Hospital Regional', 'Restaurante El Mirador'].map((servicio, i) => (
-                    <div 
-                      key={i}
-                      className="flex items-center justify-between p-3 bg-slate-50 rounded-lg"
-                    >
-                      <div className="flex items-center space-x-3">
-                        <MapPin className="w-4 h-4 text-primary-600" />
-                        <div>
-                          <p className="text-sm font-medium text-slate-900">
-                            {servicio}
-                          </p>
-                          <p className="text-xs text-slate-500">
-                            {i === 0 ? 'POLICIA' : i === 1 ? 'HOSPITAL' : 'RESTAURANTE'}
-                          </p>
-                        </div>
+            {/* Services List */}
+            {servicios.length > 0 && (
+              <div className="border border-slate-200 rounded-lg p-4 space-y-3">
+                <h3 className="text-sm font-semibold text-slate-700">Servicios Agregados ({servicios.length})</h3>
+                <div className="space-y-2">
+                  {servicios.map((servicio, index) => (
+                    <div key={index} className="flex items-center justify-between p-3 bg-slate-50 rounded-lg">
+                      <div className="flex-1">
+                        <p className="text-sm font-medium text-slate-700">{servicio.nombre}</p>
+                        <p className="text-xs text-slate-500">
+                          {servicio.tipo} • Lat: {servicio.latitud}, Lng: {servicio.longitud}
+                        </p>
                       </div>
-                      <Button variant="ghost" size="sm">
-                        <Trash2 className="w-4 h-4 text-red-600" />
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setServicios(servicios.filter((_, i) => i !== index));
+                        }}
+                      >
+                        <Trash2 className="w-4 h-4 text-red-500" />
                       </Button>
                     </div>
                   ))}
                 </div>
               </div>
-            </div>
+            )}
+
+            {servicios.length === 0 && (
+              <div className="text-center py-8 text-slate-400">
+                <MapPin className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                <p className="text-sm">No hay servicios agregados aún</p>
+              </div>
+            )}
           </TabsContent>
 
           {/* Tab 4: Conectividad */}
@@ -686,13 +768,79 @@ export const Rutas: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [dificultadFilter, setDificultadFilter] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [rutas, setRutas] = useState<Ruta[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const filteredRutas = mockRutas.filter(ruta => {
-    const matchesSearch = ruta.nombre.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         ruta.municipio.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesDificultad = !dificultadFilter || ruta.dificultad === dificultadFilter;
+  // Fetch rutas from backend
+  useEffect(() => {
+    loadRutas();
+  }, []);
+
+  const loadRutas = async () => {
+    try {
+      setLoading(true);
+      const rutasData = await getRutas();
+      setRutas(rutasData);
+      setError(null);
+    } catch (err) {
+      console.error('Error loading rutas:', err);
+      setError('Error al cargar las rutas. Por favor, intenta de nuevo.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getDificultadVariant = (dificultad: string): 'success' | 'warning' | 'danger' => {
+    const diff = dificultad?.toLowerCase() || '';
+    if (diff.includes('fácil') || diff.includes('facil') || diff.includes('easy')) {
+      return 'success';
+    }
+    if (diff.includes('moderado') || diff.includes('moderada') || diff.includes('moderate') || diff.includes('modéré')) {
+      return 'warning';
+    }
+    return 'danger';
+  };
+
+  const filteredRutas = rutas.filter(ruta => {
+    const nombreEs = ruta.nombre_i18n?.es || '';
+    const origen = ruta.municipio_origen || '';
+    const destino = ruta.municipio_destino || '';
+    const dificultadEs = ruta.dificultad_i18n?.es || '';
+    
+    const matchesSearch = nombreEs.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         origen.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         destino.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesDificultad = !dificultadFilter || dificultadEs.toUpperCase().includes(dificultadFilter);
     return matchesSearch && matchesDificultad;
   });
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-96">
+        <div className="text-center">
+          <Loader2 className="w-12 h-12 mx-auto text-primary-600 animate-spin mb-4" />
+          <p className="text-slate-500">Cargando rutas...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex items-center justify-center h-96">
+        <div className="text-center">
+          <p className="text-red-500 mb-2">{error}</p>
+          <button 
+            onClick={() => loadRutas()} 
+            className="text-primary-600 hover:underline"
+          >
+            Reintentar
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -733,7 +881,7 @@ export const Rutas: React.FC = () => {
             >
               <option value="">Todas las dificultades</option>
               <option value="FACIL">Fácil</option>
-              <option value="MODERADA">Moderada</option>
+              <option value="MODERADO">Moderado</option>
               <option value="DIFICIL">Difícil</option>
             </Select>
           </div>
@@ -760,21 +908,30 @@ export const Rutas: React.FC = () => {
             </TableHeader>
             <TableBody>
               {filteredRutas.map((ruta) => (
-                <TableRow key={ruta.id}>
-                  <TableCell className="font-medium">{ruta.nombre}</TableCell>
-                  <TableCell>{ruta.municipio}</TableCell>
+                <TableRow key={ruta.ruta_id}>
+                  <TableCell className="font-medium">
+                    <div>
+                      <div className="font-medium text-slate-900">{ruta.nombre_i18n?.es || 'Sin nombre'}</div>
+                      <div className="text-xs text-slate-500">
+                        {ruta.municipio_origen} → {ruta.municipio_destino}
+                      </div>
+                    </div>
+                  </TableCell>
                   <TableCell>
-                    <Badge variant={
-                      ruta.dificultad === 'FACIL' ? 'success' :
-                      ruta.dificultad === 'MODERADA' ? 'warning' : 'danger'
-                    }>
-                      {ruta.dificultad}
+                    <div className="text-sm">
+                      <div>{ruta.municipio_origen}</div>
+                      <div className="text-slate-500">→ {ruta.municipio_destino}</div>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={getDificultadVariant(ruta.dificultad_i18n?.es || '')}>
+                      {ruta.dificultad_i18n?.es || 'N/A'}
                     </Badge>
                   </TableCell>
-                  <TableCell>{ruta.distancia} km</TableCell>
-                  <TableCell>{ruta.duracion} hrs</TableCell>
+                  <TableCell>{ruta.distancia_km} km</TableCell>
+                  <TableCell>{ruta.duracion_horas} hrs</TableCell>
                   <TableCell>
-                    <Badge variant="success">{ruta.estado}</Badge>
+                    <Badge variant="success">Activa</Badge>
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-2">
@@ -798,8 +955,7 @@ export const Rutas: React.FC = () => {
         isOpen={isModalOpen} 
         onClose={() => setIsModalOpen(false)}
         onSuccess={() => {
-          // TODO: Refresh routes list from API
-          console.log('Route created successfully, refresh list');
+          loadRutas(); // Refresh routes list from API
         }}
       />
     </div>
